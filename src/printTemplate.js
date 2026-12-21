@@ -1,6 +1,6 @@
 import { LETTERHEAD_FOOTER_B64 } from "./letterheadFooter.js";
 import { NORDIQUE_FONT_FACE_CSS } from "./nordiqueFont.js";
-import { fmt, esc, filenameSafe, isPackageLikeType, monthKeyLabel } from "./format.js";
+import { fmt, esc, filenameSafe, isPackageLikeType, monthKeyLabel, byTaskName } from "./format.js";
 import { unfilteredForExport, isLifetimeBudgetType } from "./reconcile.js";
 import { WITHHELD_NOTE } from "./clientListFilter.js";
 import { notInvoicedLines } from "./clientSummary.js";
@@ -140,11 +140,9 @@ export function buildPrintHtml(client, monthText, priorMonthText) {
   const c = client.isLineItemExport ? client : unfilteredForExport(client);
   // A line-item export carries its own one-cost-centre invoices (see printLineItemPdf).
   const invoices = c.invoicePart ? null : c.isLineItemExport ? (c.invoices || null) : costCentreInvoicesFor(c);
-  // Alphabetical by task name (Kelly's request, 2026-12): the line items are read
-  // against the client's own list of work, not ranked by size, so A-Z beats hours-desc.
-  // Display only -- allocateTasks in pdfZip.js still packs invoices largest-task-first.
-  const taskRows = [...c.tasksFiltered.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: "base", numeric: true }))
+  // A-Z, not hours-desc (byTaskName). Display only -- allocateTasks in pdfZip.js still
+  // packs split invoices largest-task-first, which is bin-packing, not presentation.
+  const taskRows = [...c.tasksFiltered.entries()].sort(byTaskName)
     .map(([task, min]) => `<tr class="datarow"><td>${esc(task)}</td><td class="right">${fmt(min / 60)}</td></tr>`).join("");
   const workedRounded = Math.round(c.workedFiltered * 100) / 100;
   return docHtml({

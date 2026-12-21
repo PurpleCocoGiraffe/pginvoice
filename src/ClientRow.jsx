@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link2, MoreVertical, ChevronDown, Copy, Printer, Users, FileText } from "lucide-react";
-import { fmt, isPackageLikeType, monthKeyLabel } from "./format.js";
+import { fmt, isPackageLikeType, monthKeyLabel, byTaskName } from "./format.js";
 import { isLifetimeBudgetType } from "./reconcile.js";
 import { typeLabelShort, typeTone } from "./clientTypeLabels.js";
 import { costCentreInvoicesFor, invoiceLineLabel, fmtMoney } from "./invoiceSplit.js";
@@ -240,7 +240,7 @@ export function ClientRow({ index, client: c, active, onOpen, nested, parentName
   const consultantEntries = [...c.userMinutes.entries()].sort((a, b) => b[1] - a[1]);
   const consultantTotal = consultantEntries.reduce((a, [, min]) => a + min, 0);
   const shownConsultants = consultantsAllShown ? consultantEntries : consultantEntries.slice(0, 3);
-  const taskEntries = [...c.tasksFiltered.entries()].sort((a, b) => b[1] - a[1]);
+  const taskEntries = [...c.tasksFiltered.entries()].sort(byTaskName);
   const shownTasks = tasksAllShown ? taskEntries : taskEntries.slice(0, 3);
 
   // A divider belongs under whichever piece of this row is visually last -- the row

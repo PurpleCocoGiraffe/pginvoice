@@ -124,3 +124,8 @@ export function holdHourly(prior, worked, settleMonth) {
   const r2 = (x) => Math.round(x * 100) / 100;
   return { prior: r2(Number(prior) || 0), applied: 0, hoursToInvoice: r2(Math.max(0, Number(worked) || 0)), remaining: r2(Number(prior) || 0), held: true, settleMonth };
 }
+
+// Task line items read A-Z, not as a ranking (Kelly's request, 2026-12). Shared by the
+// PDFs, the drawer/row task lists and Copy summary so the three can't drift apart.
+// Case-insensitive and numeric-aware, so "Task 2" sorts before "Task 10".
+export const byTaskName = (a, b) => String(a[0]).localeCompare(String(b[0]), undefined, { sensitivity: "base", numeric: true });

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { ArrowLeft, MoreVertical, Copy, Printer, X, ChevronDown, Link2, AlertTriangle, Users, Check, BarChart3, FileText } from "lucide-react";
-import { fmt, timeAgo, isPackageLikeType, clickupTaskUrl, monthKeyLabel } from "./format.js";
+import { fmt, timeAgo, isPackageLikeType, clickupTaskUrl, monthKeyLabel, byTaskName } from "./format.js";
 import { isLifetimeBudgetType } from "./reconcile.js";
 import { findPersonMatch } from "./nameMatch.js";
 import { typeLabelShort } from "./clientTypeLabels.js";
@@ -75,7 +75,7 @@ export function ClientDrawer({ client: c, invoiceMonth, priorMonthPretty, monthP
   const consultantEntries = [...c.userMinutes.entries()].sort((a, b) => b[1] - a[1]);
   const consultantTotal = consultantEntries.reduce((a, [, min]) => a + min, 0);
   const shownConsultants = consultantsOpen ? consultantEntries : consultantEntries.slice(0, 3);
-  const taskEntries = [...tasksShown.entries()].sort((a, b) => b[1] - a[1]);
+  const taskEntries = [...tasksShown.entries()].sort(byTaskName);
   const shownTasks = tasksOpen ? taskEntries : taskEntries.slice(0, 3);
 
   // A rolled-up client's tasks (see App.jsx's cost-centre merge) come from several real
@@ -93,7 +93,7 @@ export function ClientDrawer({ client: c, invoiceMonth, priorMonthPretty, monthP
         tasks = new Map();
         for (const [, tm] of item.tasksByUser) for (const [task, min] of tm) tasks.set(task, (tasks.get(task) || 0) + min);
       }
-      const entries = [...tasks.entries()].sort((a, b) => b[1] - a[1]);
+      const entries = [...tasks.entries()].sort(byTaskName);
       return { name: item.name, item, entries, total: entries.reduce((a, [, min]) => a + min, 0) };
     })
     : null;

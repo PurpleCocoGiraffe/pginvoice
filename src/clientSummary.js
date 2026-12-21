@@ -1,6 +1,6 @@
 // Plain-text "Copy summary" for one Client Invoicing client. Pure (moved out of App.jsx's
 // component closure) so its figures are testable alongside reconcile.js.
-import { fmt, isPackageLikeType, monthKeyLabel } from "./format.js";
+import { fmt, isPackageLikeType, monthKeyLabel, byTaskName } from "./format.js";
 import { typeLabelShort } from "./clientTypeLabels.js";
 import { unfilteredForExport, isLifetimeBudgetType } from "./reconcile.js";
 import { WITHHELD_NOTE } from "./clientListFilter.js";
@@ -40,7 +40,7 @@ export function buildSummaryText(client, { invoiceMonth, priorMonthPretty } = {}
   lines.push(`Client type: ${typeLabelShort(c.type)}`);
   lines.push("");
   lines.push("Tasks:");
-  for (const [task, min] of [...c.tasksFiltered.entries()].sort((a, b) => b[1] - a[1]))
+  for (const [task, min] of [...c.tasksFiltered.entries()].sort(byTaskName))
     lines.push(`  ${fmt(min / 60)} h  ${task}`);
   lines.push("");
   if (c.userMinutes.size > 0) {
