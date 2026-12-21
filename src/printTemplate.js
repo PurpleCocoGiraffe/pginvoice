@@ -36,7 +36,10 @@ export function buildPrintHtml(client, monthText, priorMonthText) {
   const budgetWord = isMap ? "MAP" : "quoted";
   // A line-item export carries its own one-cost-centre invoices (see printLineItemPdf).
   const invoices = c.isLineItemExport ? (c.invoices || null) : costCentreInvoicesFor(c);
-  const taskRows = [...c.tasksFiltered.entries()].sort((a, b) => b[1] - a[1])
+  // Alphabetical by task name (Kelly's request, 2026-12): the line items are read
+  // against the client's own list of work, not ranked by size, so A-Z beats hours-desc.
+  const taskRows = [...c.tasksFiltered.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: "base", numeric: true }))
     .map(([task, min]) => `<tr class="datarow"><td>${esc(task)}</td><td class="right">${fmt(min / 60)}</td></tr>`).join("");
   const workedRounded = Math.round(c.workedFiltered * 100) / 100;
   // The package math always runs on billable hours (the Billable-only toggle is display-only).
