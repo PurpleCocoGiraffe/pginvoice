@@ -28,7 +28,7 @@ function CostCentreBreakdown({ client: c, divider, showReset }) {
   const invoicesByName = new Map((costCentreInvoicesFor(c) || []).map((inv) => [inv.name, inv]));
   const rowClass = "pg-costcentre-mini__row pg-row-grid-cols" + (showReset ? " pg-row-grid-cols--reset" : "");
   return (
-    <div className={"pg-costcentre-mini" + (divider ? " pg-costcentre-mini--divider" : "")}>
+    <div className={"pg-costcentre-mini pg-reveal" + (divider ? " pg-costcentre-mini--divider" : "")}>
       {lineItems.map((item) => {
         const inv = invoicesByName.get(item.name);
         return (
@@ -279,7 +279,7 @@ export function ClientRow({ index, client: c, active, onOpen, nested, parentName
               className="pg-row__name-sub pg-row__name-sub--toggle"
               onClick={(e) => { e.stopPropagation(); setCostCentreOpen((o) => !o); }}
             >
-              Rolled Up <ChevronDown size={12} style={{ transform: costCentreOpen ? "rotate(180deg)" : undefined }} />
+              Rolled Up <ChevronDown size={12} className={"pg-chevron" + (costCentreOpen ? " pg-chevron--open" : "")} />
             </button>
           ) : (
             <span className="pg-row__name-sub">
@@ -349,7 +349,7 @@ export function ClientRow({ index, client: c, active, onOpen, nested, parentName
             <div className="pg-menu" onClick={(e) => e.stopPropagation()}>
               <ExportItem icon={<Users size={14} />} label="Open full details" onClick={() => { setMenuOpen(false); onOpen(); }} />
               <ExportItem
-                icon={<ChevronDown size={14} style={{ transform: inlineOpen ? "rotate(180deg)" : undefined }} />}
+                icon={<ChevronDown size={14} className={"pg-chevron" + (inlineOpen ? " pg-chevron--open" : "")} />}
                 label={inlineOpen ? "Hide reconciliation breakdown" : "Show reconciliation breakdown"}
                 onClick={() => { setMenuOpen(false); setInlineOpen((o) => !o); }}
               />
@@ -366,7 +366,7 @@ export function ClientRow({ index, client: c, active, onOpen, nested, parentName
       {c.costCentre && costCentreOpen && <CostCentreBreakdown client={c} divider={miniDivider} showReset={showReset} />}
 
       {inlineOpen && (
-        <div className="pg-row-inline">
+        <div className="pg-row-inline pg-reveal">
           <div className="pg-row-inline__col">
             <div className="pg-row-inline__title">Reconciliation overview</div>
             {isPackage && c.pkg != null && c.pkg > 0 ? (
