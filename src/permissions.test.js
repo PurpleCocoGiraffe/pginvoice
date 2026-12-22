@@ -23,6 +23,11 @@ const oldNav = (role) => {
   return { modules, bottom, secondary };
 };
 const pairs = (list) => list.map((m) => [m.key, m.label]);
+// Modules added to the admin sidebar since that snapshot, each an approved addition
+// rather than a drift. A new entry belongs here only once it is deliberate: the point
+// of OLD_MODULES is that nothing slips into (or out of) the admin nav unnoticed.
+const ADDED_SINCE_OLD = [["adreporting", "Ad Reporting"]];
+const adminModulesNow = () => [...oldNav("admin").modules, ...ADDED_SINCE_OLD];
 
 // Shaped exactly like pginvoice_my_access() output (see supabase-tests/user_permissions_check.sql).
 const PHASE1_MODULE_KEYS = ["overview", "clients", "accruals", "performance"];
@@ -66,7 +71,9 @@ describe("nav: admin tier unchanged; phase-1 consultants keep their sidebar", ()
     it(`${role}: sidebar and mobile bottom bar identical to before`, () => {
       for (const access of [rpcAccess(role), accessFromRole(role)]) {
         const before = oldNav(role);
-        expect(pairs(visibleNav(access).modules)).toEqual(before.modules);
+        expect(pairs(visibleNav(access).modules)).toEqual([...before.modules, ...ADDED_SINCE_OLD]);
+        // The phone's four tabs are unchanged: a new module joins the "More" sheet,
+        // it does not push an existing tab off the bottom bar.
         expect(pairs(bottomNavFor(access))).toEqual(before.bottom);
       }
     });
@@ -161,7 +168,7 @@ describe("resolveAccess (Shell's access for a fetched profile)", () => {
   it("any other RPC failure: an admin is never locked out", () => {
     const a = resolveAccess(admin, outage, null);
     expect(a.isAdminTier).toBe(true);
-    expect(pairs(visibleNav(a).modules)).toEqual(oldNav("admin").modules);
+    expect(pairs(visibleNav(a).modules)).toEqual(adminModulesNow());
   });
   it("any other RPC failure: a non-admin keeps their previous access, else fails closed (null)", () => {
     const prevAccess = rpcAccess("consultant", { overview: "assigned", clients: "none" });
