@@ -271,3 +271,37 @@
 @media (prefers-reduced-motion: reduce) {
   .cg-bar__fill, .cg-card { transition: none; }
 }
+
+/* ---- editor ------------------------------------------------------------- */
+/* The drawer borrows Ad Reporting's editor chrome (.ar-ed) wholesale -- same
+   design system, same shape of job -- and adds only what is its own. */
+.cg-retry { margin-left: 8px; vertical-align: middle; }
+.cg-ed__area { resize: vertical; min-height: 56px; font-family: var(--m3-body); }
+.cg-ed__hint {
+  font-family: var(--m3-body); font-size: 12px; line-height: 16px; color: var(--m3-ink-faint); margin-top: 2px;
+}
+.cg-ed__pct {
+  font-family: var(--m3-mono); font-size: 12px; color: var(--m3-ink-dim);
+  font-variant-numeric: tabular-nums; white-space: nowrap; flex: none;
+}
+.cg-ed__linked {
+  display: flex; align-items: center; gap: 6px; margin: 8px 0 0;
+  font-family: var(--m3-body); font-size: 12px; line-height: 16px; color: var(--m3-ink-faint);
+}
+.cg-ed__error { margin: 0 20px 12px; }
+.cg-ed__spacer { flex: 1; }
+.cg-ed__delete { color: var(--danger, #e5484d); }
+
+/* The honest empty month: not an error, and not a blank page either. */
+.cg-blank {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  padding: 32px; border-radius: var(--m3-r-lg); background: var(--m3-low); box-shadow: var(--shadow-sm);
+}
+.cg-blank__title {
+  margin: 0; font-family: var(--m3-title); font-size: 18px; line-height: 24px; font-weight: 600; color: var(--m3-ink);
+}
+.cg-blank__sub {
+  margin: 0; max-width: 62ch;
+  font-family: var(--m3-body); font-size: 14px; line-height: 20px; color: var(--m3-ink-dim);
+}
+.cg-blank__actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }

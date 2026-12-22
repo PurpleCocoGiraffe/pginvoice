@@ -38,6 +38,10 @@ export const AD_REPORT_MANUAL_KEY = "pg-ad-reports-v1";
 // Client Goals: manually entered targets and activities per client-month, until they
 // have a shared table (see clientGoalsSource.js -- goals are team data and belong in
 // Postgres; this keeps them in one browser in the meantime).
+// Legacy. Client Goals briefly kept its months in localStorage before
+// 20261222_client_goals.sql gave them a shared table; nothing reads or writes
+// this any more. It stays listed in USER_DATA_LOCAL_KEYS below only so the
+// cache wipe clears a stale value out of any browser that has one.
 export const CLIENT_GOALS_MANUAL_KEY = "pg-client-goals-v1";
 // Supabase user id the cached data above belongs to (see cacheOwner.js). Not itself cleared.
 export const CACHE_OWNER_KEY = "pg-cache-owner";
