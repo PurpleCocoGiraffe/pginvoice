@@ -21,13 +21,17 @@ export const NAV_MODULES = [
   { key: "performance", label: "Reporting" },
   { key: "wages", label: "Billability Overview" },
   { key: "bdm", label: "BDM" },
+  // Ad & Channel Reporting. Not in pginvoice_module_scopes yet, so it is admin tier
+  // only for now (a non-admin resolves to "none"); making it grantable to consultants
+  // for their own clients is a migration, then manage-users, then this file.
+  { key: "adreporting", label: "Ad Reporting" },
 ];
 // Mobile bottom tab bar (plus "More"): short labels so five tabs fit a phone-width bar.
 // BOTTOM_NAV_MODULES is the preferred set; spare slots fill from the user's other visible
 // modules in NAV_MODULES order, using BOTTOM_NAV_SHORT_LABELS.
 export const BOTTOM_NAV_SIZE = 4;
 export const BOTTOM_NAV_SHORT_LABELS = {
-  clients: "Clients", timesheet: "Timesheet", accruals: "Accruals Mgmt", performance: "Reporting", wages: "Billability", bdm: "BDM",
+  clients: "Clients", timesheet: "Timesheet", accruals: "Accruals Mgmt", performance: "Reporting", wages: "Billability", bdm: "BDM", adreporting: "Ads",
 };
 export const BOTTOM_NAV_MODULES = [
   { key: "overview", label: "Overview" },
