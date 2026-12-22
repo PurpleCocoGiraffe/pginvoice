@@ -27,7 +27,7 @@ const pairs = (list) => list.map((m) => [m.key, m.label]);
 // Modules added to the admin sidebar since that snapshot, each an approved addition
 // rather than a drift. A new entry belongs here only once it is deliberate: the point
 // of OLD_MODULES is that nothing slips into (or out of) the admin nav unnoticed.
-const ADDED_SINCE_OLD = [["adreporting", "Ad Reporting"], ["goals", "Client Goals"], ["webanalytics", "Website Analytics"]];
+const ADDED_SINCE_OLD = [["adreporting", "Ad Reporting"], ["goals", "Client Goals"], ["webanalytics", "Website Analytics"], ["wip", "WIP Meetings"]];
 const adminModulesNow = () => [...oldNav("admin").modules, ...ADDED_SINCE_OLD];
 
 // Shaped exactly like pginvoice_my_access() output (see supabase-tests/user_permissions_check.sql).
@@ -270,17 +270,17 @@ describe("groupNav", () => {
   const keysOf = (items) => items.map((i) => i.key);
 
   it("folds the children under one parent, where the first of them stood", () => {
-    const out = groupNav(nav(["overview", "clients", "adreporting", "goals", "webanalytics", "bdm"]));
+    const out = groupNav(nav(["overview", "clients", "adreporting", "goals", "webanalytics", "wip", "bdm"]));
     expect(keysOf(out)).toEqual(["overview", "clients", "clientreporting", "bdm"]);
     const group = out.find((i) => i.key === "clientreporting");
     expect(group.group).toBe(true);
     expect(group.label).toBe("Client Reporting");
-    expect(keysOf(group.children)).toEqual(["adreporting", "goals", "webanalytics"]);
+    expect(keysOf(group.children)).toEqual(["adreporting", "goals", "webanalytics", "wip"]);
   });
 
   it("orders the children as NAV_GROUPS lists them, not as they arrive", () => {
-    const out = groupNav(nav(["webanalytics", "goals", "adreporting"]));
-    expect(keysOf(out[0].children)).toEqual(["adreporting", "goals", "webanalytics"]);
+    const out = groupNav(nav(["wip", "webanalytics", "goals", "adreporting"]));
+    expect(keysOf(out[0].children)).toEqual(["adreporting", "goals", "webanalytics", "wip"]);
   });
 
   it("folds Operations where Capacity Planning stood, keeping the rest in order", () => {
@@ -328,7 +328,7 @@ describe("groupNav", () => {
     const admin = { role: "admin", isAdminTier: true, modules: {} };
     const reachable = reachableKeys(admin);
     for (const g of NAV_GROUPS) expect(reachable).not.toContain(g.key);
-    expect(reachable).toEqual(expect.arrayContaining(["adreporting", "goals", "webanalytics", "capacity", "team", "accruals", "performance"]));
+    expect(reachable).toEqual(expect.arrayContaining(["adreporting", "goals", "webanalytics", "wip", "capacity", "team", "accruals", "performance"]));
   });
 
   it("every child names a real module", () => {

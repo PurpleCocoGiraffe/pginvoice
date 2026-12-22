@@ -32,13 +32,16 @@ export const NAV_MODULES = [
   // Website Analytics. Same position again: not in pginvoice_module_scopes yet,
   // so admin tier only for now (a non-admin resolves to "none").
   { key: "webanalytics", label: "Website Analytics" },
+  // WIP Meetings. Same position again: not in pginvoice_module_scopes yet, so
+  // admin tier only for now (a non-admin resolves to "none").
+  { key: "wip", label: "WIP Meetings" },
 ];
 // Mobile bottom tab bar (plus "More"): short labels so five tabs fit a phone-width bar.
 // BOTTOM_NAV_MODULES is the preferred set; spare slots fill from the user's other visible
 // modules in NAV_MODULES order, using BOTTOM_NAV_SHORT_LABELS.
 export const BOTTOM_NAV_SIZE = 4;
 export const BOTTOM_NAV_SHORT_LABELS = {
-  clients: "Clients", timesheet: "Timesheet", accruals: "Accruals Mgmt", performance: "Reporting", wages: "Billability", bdm: "BDM", adreporting: "Ads", goals: "Goals", webanalytics: "Web",
+  clients: "Clients", timesheet: "Timesheet", accruals: "Accruals Mgmt", performance: "Reporting", wages: "Billability", bdm: "BDM", adreporting: "Ads", goals: "Goals", webanalytics: "Web", wip: "WIP",
 };
 export const BOTTOM_NAV_MODULES = [
   { key: "overview", label: "Overview" },
@@ -57,7 +60,7 @@ export const NAV_GROUPS = [
   // Each parent lands where the first of its visible children stood, so the groups keep
   // NAV_MODULES' own order rather than needing one of their own.
   { key: "operations", label: "Operations", children: ["capacity", "team", "accruals", "performance"] },
-  { key: "clientreporting", label: "Client Reporting", children: ["adreporting", "goals", "webanalytics"] },
+  { key: "clientreporting", label: "Client Reporting", children: ["adreporting", "goals", "webanalytics", "wip"] },
 ];
 
 // Fold NAV_GROUPS' children into their parent, in place of the first one that is visible,
