@@ -1,0 +1,513 @@
+import React, { useEffect, useMemo, useState, useCallback } from "react";
+import {
+  BarChart3, Megaphone, MousePointerClick, TrendingDown, Target, Eye, EyeOff,
+  Pencil, X, ExternalLink, Image as ImageIcon, Search, Share2, RefreshCw,
+} from "lucide-react";
+import { TabStrip } from "./TabBar.jsx";
+import { Sparkline } from "./Sparkline.jsx";
+import { useExitTransition } from "./exitTransition.js";
+import { useEscape } from "./useDismissable.js";
+import { AdReportEditor } from "./AdReportEditor.jsx";
+import {
+  ALL_PLATFORMS, PLATFORM_LABELS, CAMPAIGN_STATES, AD_STATES, TONE_COLORS,
+  buildAdView, platformTabsFor, monthLabel, monthOptionsFor, toneAgainstTarget,
+  fmtMoney, fmtMoney2, fmtNum, fmtX, fmtPct, fmtSignedPct,
+} from "./adReportData.js";
+import {
+  loadAdReport, saveManualReport, clearManualReport, knownClients, knownMonths,
+  externalConfigured, SOURCE_LABELS, SOURCE_MANUAL, SOURCE_PLACEHOLDER,
+} from "./adReportSource.js";
+
+// Ad & Channel Reporting -- per client, per month ad performance across Google,
+// Meta and LinkedIn, for the monthly client report and the WIP conversation.
+//
+// Data comes from adReportSource.js and nowhere else (see that file: manual
+// entry wins, then the external ads database once connected, then the shipped
+// placeholder month). Every number on screen is derived by adReportData.js from
+// the campaign rows, so the platform tabs cannot disagree with each other.
+//
+// Client view (the eye toggle) is the one piece of real behaviour beyond
+// display: it hides anything internal -- consultant notes and per-campaign
+// working -- so the same page can be turned towards the client in a meeting
+// without a second "client-safe" export to keep in step.
+
+const stateMeta = (list, key) => list.find((s) => s.key === key) || list[1] || list[0];
+
+function Tag({ tone, children }) {
+  const color = TONE_COLORS[tone] || "var(--fg-tertiary)";
+  return <span className="pg-tag pg-tag--pill ar-tag" style={{ color }}>{children}</span>;
+}
+
+function CardHead({ eyebrow, title, icon: Icon, actions }) {
+  return (
+    <div className="ar-card__head">
+      <div className="ar-card__heading">
+        {eyebrow && <span className="ar-card__eyebrow">{eyebrow}</span>}
+        <h3 className="ar-card__title">{title}</h3>
+      </div>
+      <div className="ar-card__actions">
+        {actions}
+        {Icon && <span className="ar-card__icon" aria-hidden="true"><Icon size={15} /></span>}
+      </div>
+    </div>
+  );
+}
+
+// Share-of-spend ring. One arc per entry so a three-way split reads as three
+// slices rather than a single "53%" that hides the other two.
+// The jewel-tone chart palette, not the status palette: these slices are
+// categories, and a green/amber split would read as "good channel, warning
+// channel" when it only means Google and Meta.
+const SPLIT_TONES = ["var(--accent)", "var(--chart-hourly)", "var(--chart-quoted)", "var(--chart-package)", "var(--chart-map)"];
+
+function SplitRing({ split }) {
+  const r = 38;
+  const c = 2 * Math.PI * r;
+  let offset = 0;
+  const top = split[0];
+  return (
+    <div className="ar-ring">
+      <svg viewBox="0 0 96 96" className="ar-ring__svg" aria-hidden="true">
+        <circle cx="48" cy="48" r={r} fill="none" strokeWidth="8" stroke="var(--border-soft)" />
+        {split.map((s, i) => {
+          const len = (s.share || 0) * c;
+          const dash = `${Math.max(len - 2, 0)} ${c - Math.max(len - 2, 0)}`;
+          const el = (
+            <circle key={s.key} cx="48" cy="48" r={r} fill="none" strokeWidth="8" strokeLinecap="butt"
+              stroke={SPLIT_TONES[i % SPLIT_TONES.length]} strokeDasharray={dash} strokeDashoffset={-offset}
+              transform="rotate(-90 48 48)" />
+          );
+          offset += len;
+          return el;
+        })}
+      </svg>
+      <span className="ar-ring__pct">{top ? fmtPct(top.share, 0) : "n/a"}</span>
+    </div>
+  );
+}
+
+function FunnelBars({ funnel }) {
+  const top = funnel[0]?.value || 0;
+  return (
+    <div className="ar-funnel">
+      {funnel.map((step) => {
+        const width = top && step.value !== null ? Math.max((step.value / top) * 100, 1.5) : 0;
+        return (
+          <div className="ar-funnel__step" key={step.key}>
+            <div className="ar-funnel__row">
+              <span className="ar-funnel__label">
+                {step.label}
+                {step.rate !== null && step.rate !== undefined && <span className="ar-funnel__rate"> · {fmtPct(step.rate)}</span>}
+              </span>
+              <span className="ar-funnel__value">{fmtNum(step.value)}</span>
+            </div>
+            <div className="ar-funnel__track"><div className="ar-funnel__fill" style={{ width: `${width}%` }} /></div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function CreativeCard({ ad }) {
+  const state = stateMeta(AD_STATES, ad.state);
+  const ctr = ad.impressions ? ad.clicks / ad.impressions : null;
+  const cpa = ad.leads ? ad.spend / ad.leads : null;
+  const roas = ad.spend ? ad.revenue / ad.spend : null;
+  return (
+    <article className="ar-creative">
+      <div className="ar-creative__top">
+        <span className="ar-creative__platform">{PLATFORM_LABELS[ad.platform]}{ad.format ? ` · ${ad.format}` : ""}</span>
+        <Tag tone={state.tone}>{state.label}</Tag>
+      </div>
+      <div className="ar-creative__preview">
+        {ad.imageUrl
+          ? <img src={ad.imageUrl} alt="" className="ar-creative__img" />
+          : <div className="ar-creative__img ar-creative__img--empty"><ImageIcon size={16} aria-hidden="true" /><span>No creative image</span></div>}
+        <div className="ar-creative__copy">
+          {ad.url && <span className="ar-creative__url">Sponsored · {ad.url}</span>}
+          <p className="ar-creative__headline">{ad.headline}</p>
+          {ad.body && <p className="ar-creative__body">{ad.body}</p>}
+          {ad.cta && <span className="ar-creative__cta">{ad.cta}</span>}
+        </div>
+      </div>
+      <div className="ar-creative__stats">
+        <div><span className="ar-stat__v">{fmtPct(ctr)}</span><span className="ar-stat__l">CTR</span></div>
+        <div><span className="ar-stat__v">{cpa === null ? "n/a" : fmtMoney(cpa)}</span><span className="ar-stat__l">Cost / lead</span></div>
+        <div><span className="ar-stat__v">{fmtX(roas)}</span><span className="ar-stat__l">ROAS</span></div>
+      </div>
+    </article>
+  );
+}
+
+function CampaignDrawer({ campaign, currency, clientView, exiting, onClose }) {
+  useEscape(onClose);
+  const state = stateMeta(CAMPAIGN_STATES, campaign.state);
+  return (
+    <aside className={"pg-drawer pg-drawer--push ar-drawer" + (exiting ? " pg-drawer--closing" : "")} role="dialog" aria-modal="true" aria-label={campaign.name}>
+      <div className="ar-drawer__head">
+        <div>
+          <span className="ar-card__eyebrow">{PLATFORM_LABELS[campaign.platform]} · campaign</span>
+          <h2 className="ar-drawer__title">{campaign.name}</h2>
+        </div>
+        <button type="button" className="pg-btn-ghost" onClick={onClose} aria-label="Close campaign details"><X size={16} /></button>
+      </div>
+      <div className="ar-drawer__body">
+        <div className="ar-drawer__stats">
+          <div><span className="ar-stat__l">Spend</span><span className="ar-stat__big">{fmtMoney(campaign.spend, currency)}</span></div>
+          <div><span className="ar-stat__l">Leads</span><span className="ar-stat__big">{fmtNum(campaign.leads)}</span></div>
+          <div><span className="ar-stat__l">ROAS</span><span className="ar-stat__big">{fmtX(campaign.roas)}</span></div>
+          <div><span className="ar-stat__l">Cost / lead</span><span className="ar-stat__big">{campaign.cpa === null ? "n/a" : fmtMoney(campaign.cpa, currency)}</span></div>
+          <div><span className="ar-stat__l">Impressions</span><span className="ar-stat__big">{fmtNum(campaign.impressions)}</span></div>
+          <div><span className="ar-stat__l">CTR</span><span className="ar-stat__big">{fmtPct(campaign.ctr)}</span></div>
+        </div>
+        <div className="ar-drawer__row"><span className="ar-stat__l">Status</span> <Tag tone={state.tone}>{state.label}</Tag></div>
+        {/* The note is the consultant's own working, so it stays internal. */}
+        {!clientView && campaign.note && (
+          <div className="ar-drawer__note">
+            <span className="ar-card__eyebrow">Consultant note</span>
+            <p>{campaign.note}</p>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+export default function AdReporting() {
+  const [clients, setClients] = useState(() => knownClients());
+  const [client, setClient] = useState(() => knownClients()[0] || null);
+  const [month, setMonth] = useState(null);
+  const [platform, setPlatform] = useState(ALL_PLATFORMS);
+  const [report, setReport] = useState(null);
+  const [source, setSource] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [clientView, setClientView] = useState(false);
+  const [openCampaign, setOpenCampaign] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [search, setSearch] = useState("");
+
+  const months = useMemo(() => monthOptionsFor(knownMonths(client), null), [client, report]);
+  useEffect(() => { if (!month || !months.includes(month)) setMonth(months[0] || null); }, [months, month]);
+
+  const refresh = useCallback(() => {
+    if (!client || !month) { setReport(null); setSource(null); return undefined; }
+    let cancelled = false;
+    setLoading(true);
+    loadAdReport(client, month)
+      .then((res) => {
+        if (cancelled) return;
+        setReport(res.report); setSource(res.source); setLoadError(res.error);
+      })
+      .catch((e) => { if (!cancelled) { setReport(null); setLoadError(e?.message || String(e)); } })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [client, month]);
+  useEffect(refresh, [refresh]);
+
+  const tabs = useMemo(() => (report ? platformTabsFor(report) : []), [report]);
+  useEffect(() => {
+    if (tabs.length && !tabs.some((t) => t.key === platform)) setPlatform(tabs[0].key);
+  }, [tabs, platform]);
+
+  const view = useMemo(() => (report ? buildAdView(report, platform) : null), [report, platform]);
+
+  const campaigns = useMemo(() => {
+    if (!view) return [];
+    const q = search.trim().toLowerCase();
+    return q ? view.campaigns.filter((c) => c.name.toLowerCase().includes(q)) : view.campaigns;
+  }, [view, search]);
+
+  const [shownCampaign, campaignExiting] = useExitTransition(openCampaign);
+  const [shownEditor, editorExiting] = useExitTransition(editing ? (report || true) : null);
+
+  const onSave = (next) => {
+    saveManualReport(client, month, next);
+    setClients(knownClients());
+    setEditing(false);
+    refresh();
+  };
+
+  const onRevert = () => {
+    clearManualReport(client, month);
+    setEditing(false);
+    refresh();
+  };
+
+  const totals = view?.totals;
+  const targets = view?.targets || {};
+  const roasTone = toneAgainstTarget(totals?.roas, targets.roas);
+  const cpaTone = toneAgainstTarget(totals?.cpa, targets.cpa, { lowerIsBetter: true });
+  const ctrTone = toneAgainstTarget(totals?.ctr, targets.ctr);
+
+  return (
+    <div className={"pg-app" + (shownCampaign ? " pg-app--drawer" : "") + (campaignExiting ? " pg-app--drawer-closing" : "")}>
+      <div className="pg-container">
+        <div className="pg-app-header">
+          <div>
+            <span className="pg-eyebrow">Purple Giraffe · {clientView ? "Client view" : "Internal"}</span>
+            <h1 className="pg-app-header__title">Ad &amp; Channel Reporting.</h1>
+            <p className="pg-app-header__sub">
+              {client ? `${client} · ${month ? monthLabel(month) : "no month"}` : "No client selected"}
+              {view && !view.isEmpty && ` · ${view.platform === ALL_PLATFORMS ? `${view.accountCount} platforms` : PLATFORM_LABELS[view.platform]}`}
+            </p>
+          </div>
+          <div className="ar-head-actions">
+            <button type="button" className="pg-btn-ghost" onClick={() => setClientView((v) => !v)}
+              title={clientView ? "Show internal notes again" : "Hide internal notes and working"}>
+              {clientView ? <EyeOff size={14} /> : <Eye size={14} />} {clientView ? "Team view" : "Client view"}
+            </button>
+            <button type="button" className="pg-btn-ghost" onClick={refresh} title="Reload this month" disabled={loading}>
+              <RefreshCw size={14} /> {loading ? "Loading…" : "Refresh"}
+            </button>
+            <button type="button" className="pg-btn" onClick={() => setEditing(true)} disabled={!client || !month}>
+              <Pencil size={14} /> Edit figures
+            </button>
+          </div>
+        </div>
+
+        {/* Where these numbers came from. Never let a placeholder month pass for real data. */}
+        {source === SOURCE_PLACEHOLDER && (
+          <div className="pg-banner-warn">
+            {SOURCE_LABELS[SOURCE_PLACEHOLDER]} — a sample month shipped with the module, not {client}'s real figures.
+            {externalConfigured() ? " The ad database is connected but has nothing for this month." : " Connect the ad database, or enter the month's figures with “Edit figures”."}
+          </div>
+        )}
+        {loadError && <div className="pg-banner-warn">Couldn't load live ad data: {loadError}</div>}
+
+        <div className="ar-controls">
+          <label className="pg-field">
+            <span className="pg-field__label">Client</span>
+            <select className="pg-select" value={client || ""} onChange={(e) => setClient(e.target.value || null)}>
+              {clients.length === 0 && <option value="">No clients yet</option>}
+              {clients.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </label>
+          <label className="pg-field">
+            <span className="pg-field__label">Month</span>
+            <select className="pg-select" value={month || ""} onChange={(e) => setMonth(e.target.value || null)}>
+              {months.length === 0 && <option value="">No months yet</option>}
+              {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+            </select>
+          </label>
+          {source && source !== SOURCE_PLACEHOLDER && (
+            <span className="ar-source">{SOURCE_LABELS[source]}{report?.updatedAt ? ` · updated ${new Date(report.updatedAt).toLocaleDateString("en-AU")}` : ""}</span>
+          )}
+        </div>
+
+        {!view || view.isEmpty ? (
+          <div className="pg-empty">
+            {client && month
+              ? <>Nothing recorded for {client} in {monthLabel(month)} yet. Use “Edit figures” to enter the month, or connect the ad database.</>
+              : <>Pick a client and a month, or enter one with “Edit figures”.</>}
+          </div>
+        ) : (
+          <>
+            {tabs.length > 1 && (
+              <div className="ar-tabs-row">
+                <TabStrip active={platform} className="pg-tabs pg-tabs--ink ar-tabs" role="tablist" aria-label="Advertising platform">
+                  {tabs.map((t) => (
+                    <button key={t.key} type="button" role="tab" aria-selected={platform === t.key}
+                      data-pg-active={platform === t.key} className={"pg-tab" + (platform === t.key ? " pg-tab--active" : "")}
+                      onClick={() => setPlatform(t.key)}>{t.label}</button>
+                  ))}
+                </TabStrip>
+                <span className="ar-scope-note">
+                  {view.campaigns.length} campaign{view.campaigns.length === 1 ? "" : "s"}
+                  {view.platform === ALL_PLATFORMS ? ` across ${view.accountCount} platform${view.accountCount === 1 ? "" : "s"}` : ""}
+                </span>
+              </div>
+            )}
+
+            {/* Row 1 — the headline: return, cost per lead, click-through. */}
+            <section className="ar-bento ar-bento--hero" aria-label="Headline ad performance">
+              <div className="ar-card ar-card--hero">
+                <CardHead eyebrow="Return on ad spend" title="Ad performance" icon={Megaphone} />
+                <div className="ar-hero__figures">
+                  <div className="ar-hero__main">
+                    <span className="pg-stat__value ar-hero__roas" style={roasTone ? { color: TONE_COLORS[roasTone] } : undefined}>{fmtX(totals.roas)}</span>
+                    {view.sparkline && <Sparkline points={view.sparkline} color={roasTone ? TONE_COLORS[roasTone] : "var(--accent)"} width={120} height={32} />}
+                  </div>
+                  <div className="ar-hero__side">
+                    <div><span className="ar-stat__l">Ad spend</span><span className="ar-stat__big">{fmtMoney(totals.spend, report.currency)}</span></div>
+                    <div><span className="ar-stat__l">Attributed revenue</span><span className="ar-stat__big">{fmtMoney(totals.revenue, report.currency)}</span></div>
+                    <div><span className="ar-stat__l">Leads</span><span className="ar-stat__big">{fmtNum(totals.leads)}</span></div>
+                  </div>
+                </div>
+                <p className="ar-delta">
+                  {view.delta?.roasPct !== undefined
+                    ? <>{fmtSignedPct(view.delta.roasPct)} ROAS vs {monthLabel(view.delta.month)}</>
+                    : <span className="ar-delta--none">No earlier month to compare against</span>}
+                  {targets.roas ? <span className="ar-delta__target"> · target {fmtX(targets.roas)}</span> : null}
+                </p>
+              </div>
+
+              <div className="ar-card">
+                <CardHead eyebrow={targets.cpa ? `Target ${fmtMoney(targets.cpa)}` : "No target set"} title="Cost per lead" icon={TrendingDown} />
+                <span className="pg-stat__value" style={cpaTone ? { color: TONE_COLORS[cpaTone] } : undefined}>
+                  {totals.cpa === null ? "n/a" : fmtMoney2(totals.cpa)}
+                </span>
+                <p className="ar-delta">
+                  {view.delta?.cpaPct !== undefined
+                    ? <>{fmtSignedPct(view.delta.cpaPct)} vs {monthLabel(view.delta.month)}</>
+                    : <span className="ar-delta--none">First month on record</span>}
+                </p>
+                <div className="ar-minibars">
+                  {view.campaigns.slice(0, 5).map((c) => {
+                    const worst = Math.max(...view.campaigns.map((x) => x.cpa ?? 0), 1);
+                    const h = c.cpa === null ? 4 : Math.max((c.cpa / worst) * 46, 4);
+                    const tone = toneAgainstTarget(c.cpa, targets.cpa, { lowerIsBetter: true });
+                    return (
+                      <div className="ar-minibars__col" key={c.id} title={`${c.name} · ${c.cpa === null ? "n/a" : fmtMoney(c.cpa)} per lead`}>
+                        <div className="ar-minibars__bar" style={{ height: h, background: tone ? TONE_COLORS[tone] : "var(--border-soft)" }} />
+                        <span className="ar-minibars__lbl">{c.name.split("—").slice(-1)[0].trim().split(" ")[0]}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="ar-card">
+                <CardHead eyebrow={targets.ctr ? `Benchmark ${fmtPct(targets.ctr, 1)}` : "No benchmark set"} title="Click-through rate" icon={MousePointerClick} />
+                <span className="pg-stat__value" style={ctrTone ? { color: TONE_COLORS[ctrTone] } : undefined}>{fmtPct(totals.ctr)}</span>
+                <p className="ar-delta">{fmtNum(totals.clicks)} clicks from {fmtNum(totals.impressions)} impressions</p>
+                <div className="ar-ctr-list">
+                  {view.campaigns.slice(0, 4).map((c) => (
+                    <div className="ar-ctr-list__row" key={c.id}>
+                      <span className="ar-ctr-list__name">{c.name}</span>
+                      <span className="ar-ctr-list__val">{fmtPct(c.ctr)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* Row 2 — where the money went, what worked, and the funnel. */}
+            <section className="ar-bento ar-bento--three" aria-label="Channel mix and funnel">
+              <div className="ar-card">
+                <CardHead eyebrow={view.platform === ALL_PLATFORMS ? "Platform budget split" : "Campaign budget split"} title="Spend allocation" icon={Target} />
+                <div className="ar-split">
+                  <SplitRing split={view.split} />
+                  <div className="ar-split__legend">
+                    {view.split.length === 0 && <span className="ar-delta--none">No spend recorded</span>}
+                    {view.split.map((s, i) => (
+                      <div className="ar-split__row" key={s.key}>
+                        <span className="ar-split__dot" style={{ background: SPLIT_TONES[i % SPLIT_TONES.length] }} />
+                        <span className="ar-split__label">{s.label}</span>
+                        <span className="ar-split__value">{fmtMoney(s.spend, report.currency)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="ar-card">
+                <CardHead eyebrow="Best performing creative" title={view.top ? view.top.headline : "No creatives"} icon={BarChart3} />
+                {view.top ? (
+                  <>
+                    <div className="ar-top__stats">
+                      <div><span className="ar-stat__big">{fmtNum(view.top.leads)}</span><span className="ar-stat__l">leads</span></div>
+                      <div><span className="ar-stat__big">{view.top.cpa === null ? "n/a" : fmtMoney(view.top.cpa)}</span><span className="ar-stat__l">cost / lead</span></div>
+                      <div><span className="ar-stat__big">{fmtPct(view.top.ctr)}</span><span className="ar-stat__l">CTR</span></div>
+                    </div>
+                    <p className="ar-top__meta">{PLATFORM_LABELS[view.top.platform]}{view.top.format ? ` · ${view.top.format}` : ""} · {fmtX(view.top.roas)} ROAS</p>
+                  </>
+                ) : <div className="pg-empty">No creatives recorded for this month.</div>}
+              </div>
+
+              <div className="ar-card">
+                <CardHead eyebrow="Impression to enquiry" title="Conversion funnel" icon={Search} />
+                <FunnelBars funnel={view.funnel} />
+              </div>
+            </section>
+
+            {/* Row 3 — campaigns, and (internally) what to do about them. */}
+            <section className={"ar-bento " + (clientView ? "ar-bento--one" : "ar-bento--split")} aria-label="Campaign breakdown">
+              <div className="ar-card">
+                <CardHead eyebrow="Select a campaign for its detail" title="Campaign breakdown"
+                  actions={view.campaigns.length > 4 ? (
+                    <input className="pg-input ar-search" value={search} onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Filter campaigns…" aria-label="Filter campaigns" />
+                  ) : null} />
+                <div className="ar-campaigns">
+                  {campaigns.length === 0 && <div className="pg-empty">No campaigns match that filter.</div>}
+                  {campaigns.map((c) => {
+                    const state = stateMeta(CAMPAIGN_STATES, c.state);
+                    return (
+                      <button type="button" key={c.id} className="pg-row ar-campaign" onClick={() => setOpenCampaign(c)}>
+                        <span className="ar-campaign__main">
+                          <span className="ar-campaign__name">{c.name}</span>
+                          <span className="ar-campaign__sub">
+                            {fmtMoney(c.spend, report.currency)} spend · {fmtNum(c.leads)} leads
+                            · {c.cpa === null ? "n/a" : fmtMoney(c.cpa)} per lead · {fmtPct(c.ctr)} CTR
+                          </span>
+                        </span>
+                        <span className="ar-campaign__right">
+                          <span className="ar-campaign__roas">{fmtX(c.roas)} ROAS</span>
+                          <Tag tone={state.tone}>{state.label}</Tag>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Internal only: the consultant's read on the month. */}
+              {!clientView && (
+                <div className="ar-card">
+                  <CardHead eyebrow="Consultant notes" title="Key takeaways" />
+                  {report.notes.length === 0
+                    ? <div className="pg-empty">No notes for this month yet — add them with “Edit figures”.</div>
+                    : (
+                      <div className="ar-notes">
+                        {report.notes.map((n) => (
+                          <div className="ar-note" key={n.id}>
+                            <span className="ar-note__title">{n.title}</span>
+                            {n.body && <span className="ar-note__body">{n.body}</span>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                </div>
+              )}
+            </section>
+
+            {/* Row 4 — the ads themselves, as the client sees them. */}
+            <section className="ar-card ar-running" aria-label="Running ads">
+              <CardHead eyebrow="Live creatives and copy" title="Running ads"
+                actions={<span className="ar-count">{view.ads.length} live</span>} />
+              {view.ads.length === 0
+                ? <div className="pg-empty">No creatives recorded for this month.</div>
+                : <div className="ar-creatives">{view.ads.map((a) => <CreativeCard ad={a} key={a.id} />)}</div>}
+            </section>
+          </>
+        )}
+
+        <p className="pg-footnote">
+          Figures are whatever the source holds for the month: <b>manual entries</b> win over the ad database,
+          and a month with neither falls back to the shipped placeholder, which is always labelled as such.
+          Every headline number is derived from the campaign rows below it, so the platform tabs always add up.
+        </p>
+      </div>
+
+      {shownCampaign && (
+        <CampaignDrawer campaign={shownCampaign} currency={report?.currency} clientView={clientView}
+          exiting={campaignExiting} onClose={() => setOpenCampaign(null)} />
+      )}
+
+      {shownEditor && (
+        <AdReportEditor
+          report={report}
+          client={client}
+          month={month}
+          isManual={source === SOURCE_MANUAL}
+          exiting={editorExiting}
+          onSave={onSave}
+          onRevert={onRevert}
+          onClose={() => setEditing(false)}
+        />
+      )}
+    </div>
+  );
+}
