@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import {
   BarChart3, Megaphone, MousePointerClick, TrendingDown, Target, Eye, EyeOff,
-  Pencil, X, ExternalLink, Search, Share2, RefreshCw,
+  Pencil, X, ExternalLink, Search, Share2, RefreshCw, Building2, CalendarDays,
 } from "lucide-react";
 import { TabStrip } from "./TabBar.jsx";
-import { Sparkline } from "./Sparkline.jsx";
+import ArSelect from "./ArSelect.jsx";
 import { useExitTransition } from "./exitTransition.js";
 import { useEscape } from "./useDismissable.js";
 import { AdReportEditor } from "./AdReportEditor.jsx";
@@ -38,6 +38,9 @@ function Tag({ tone, children }) {
   return <span className="pg-tag pg-tag--pill ar-tag" style={{ color }}>{children}</span>;
 }
 
+// The design prefixes a delta with the direction it moved.
+const arrow = (pct) => (pct === null || pct === undefined || pct === 0 ? "" : pct > 0 ? "\u2197" : "\u2198");
+
 const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 // "2026-09" -> "Sep". An axis end has room for three letters, not a full label.
 function shortMonth(mk) {
@@ -45,7 +48,7 @@ function shortMonth(mk) {
   return n >= 1 && n <= 12 ? MONTH_ABBR[n - 1] : "";
 }
 
-function CardHead({ eyebrow, title, icon: Icon, actions, sub }) {
+function CardHead({ eyebrow, title, icon: Icon, actions, sub, chip }) {
   // The design puts the icons in a NOTCH: a cut-out of the card's top-right
   // corner filled with the page colour, with round buttons sitting in it. The
   // heading reserves room for it rather than sharing a flex row.
@@ -58,7 +61,9 @@ function CardHead({ eyebrow, title, icon: Icon, actions, sub }) {
         </div>
       )}
       <div className="ar-card__heading">
-        {eyebrow && <span className="ar-card__eyebrow">{eyebrow}</span>}
+        {(eyebrow || chip) && (
+          <span className="ar-card__eyebrow">{eyebrow}{chip}</span>
+        )}
         <h3 className="ar-card__title">{title}</h3>
         {sub && <span className="ar-card__sub">{sub}</span>}
       </div>
@@ -76,7 +81,7 @@ function AreaTrend({ points, labels }) {
   const kept = (points || []).map((v, i) => [v, labels?.[i]]).filter(([v]) => v !== null && v !== undefined);
   if (kept.length < 2) return null;
   const vals = kept.map(([v]) => v);
-  const ends = [kept[0][1], kept[kept.length - 1][1]].filter(Boolean);
+  const ends = kept.map(([, l]) => l).filter(Boolean);
   const W = 360, H = 56;
   const lo = Math.min(...vals), hi = Math.max(...vals);
   const span = hi - lo || 1;
@@ -97,8 +102,16 @@ function AreaTrend({ points, labels }) {
         <path d={`${line} L ${W} ${H} L 0 ${H} Z`} fill="url(#ar-trend-grad)" />
         <path d={line} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
       </svg>
-      {ends.length === 2 && (
-        <div className="ar-trend__axis"><span>{ends[0]}</span><span>{ends[1]}</span></div>
+      {/* Dots sit in their own overlay rather than inside the stretched svg:
+          preserveAspectRatio="none" squashes the viewBox horizontally, which
+          would turn every circle into an ellipse. */}
+      <div className="ar-trend__dots" aria-hidden="true">
+        {xy.map(([x, y], i) => (
+          <span key={i} className="ar-trend__dot" style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` }} />
+        ))}
+      </div>
+      {ends.length === kept.length && ends.length > 1 && (
+        <div className="ar-trend__axis">{ends.map((l, i) => <span key={i}>{l}</span>)}</div>
       )}
     </div>
   );
@@ -289,6 +302,9 @@ export default function AdReporting() {
 
   const totals = view?.totals;
   const targets = view?.targets || {};
+  const pacing = targets.budget && totals?.spend != null && targets.budget > 0
+    ? { share: totals.spend / targets.budget, budget: targets.budget }
+    : null;
   const roasTone = toneAgainstTarget(totals?.roas, targets.roas);
   const cpaTone = toneAgainstTarget(totals?.cpa, targets.cpa, { lowerIsBetter: true });
   const ctrTone = toneAgainstTarget(totals?.ctr, targets.ctr);
@@ -329,20 +345,16 @@ export default function AdReporting() {
         {loadError && <div className="pg-banner-warn">Couldn't load live ad data: {loadError}</div>}
 
         <div className="ar-controls">
-          <label className="pg-field">
-            <span className="pg-field__label">Client</span>
-            <select className="pg-select" value={client || ""} onChange={(e) => setClient(e.target.value || null)}>
-              {clients.length === 0 && <option value="">No clients yet</option>}
-              {clients.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </label>
-          <label className="pg-field">
-            <span className="pg-field__label">Month</span>
-            <select className="pg-select" value={month || ""} onChange={(e) => setMonth(e.target.value || null)}>
-              {months.length === 0 && <option value="">No months yet</option>}
-              {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
-            </select>
-          </label>
+          <ArSelect
+            id="ar-client" label="Client" heading="Client" icon={Building2}
+            value={client} options={clients} onChange={setClient}
+            searchable placeholder="Search clients…" emptyLabel="No clients yet"
+          />
+          <ArSelect
+            id="ar-month" label="Month" heading="Reporting period" icon={CalendarDays}
+            value={month} options={months.map((m) => ({ value: m, label: monthLabel(m) }))}
+            onChange={setMonth} emptyLabel="No months yet"
+          />
           {source && source !== SOURCE_PLACEHOLDER && (
             <span className="ar-source">{SOURCE_LABELS[source]}{report?.updatedAt ? ` · updated ${new Date(report.updatedAt).toLocaleDateString("en-AU")}` : ""}</span>
           )}
@@ -374,18 +386,20 @@ export default function AdReporting() {
 
             {/* Row 1 — the headline: return, cost per lead, click-through. */}
             <section className="ar-bento ar-bento--hero" aria-label="Headline ad performance">
-              <div className="ar-card ar-card--hero">
-                <CardHead eyebrow="Return on ad spend · Blended" title="Ad Performance" icon={Megaphone} />
+              <div className="ar-card ar-card--hero ar-card--notched">
+                <CardHead
+                  eyebrow="Return on ad spend · Blended" title="Ad Performance" icon={Megaphone}
+                  chip={pacing && <span className="ar-chip">{fmtPct(pacing.share, 1)} of {fmtMoney(pacing.budget, report.currency)} paced</span>}
+                />
                 <div className="ar-figures">
                   <span className="ar-figure ar-figure--hero">{fmtX(totals.roas)}</span>
                   <div><span className="ar-stat__l">Ad spend</span><span className="ar-stat__big">{fmtMoney(totals.spend, report.currency)}</span></div>
                   <div><span className="ar-stat__l">Attributed revenue</span><span className="ar-stat__big">{fmtMoney(totals.revenue, report.currency)}</span></div>
-                  <div><span className="ar-stat__l">Leads</span><span className="ar-stat__big">{fmtNum(totals.leads)}</span></div>
                 </div>
                 <div className="ar-card__foot">
-                  <p className={"ar-delta" + (roasTone ? " ar-delta--" + roasTone : "")}>
+                  <p className="ar-delta">
                     {view.delta?.roasPct !== undefined
-                      ? <>{fmtSignedPct(view.delta.roasPct)} ROAS vs {monthLabel(view.delta.month)}</>
+                      ? <>{arrow(view.delta.roasPct)} {fmtSignedPct(view.delta.roasPct)} ROAS vs {monthLabel(view.delta.month)}</>
                       : <span className="ar-delta--none">No earlier month to compare against</span>}
                     {targets.roas ? <span className="ar-delta__target"> · target {fmtX(targets.roas)}</span> : null}
                   </p>
@@ -398,7 +412,7 @@ export default function AdReporting() {
                 <span className="ar-figure">{totals.cpa === null ? "n/a" : fmtMoney2(totals.cpa)}</span>
                 <p className={"ar-delta" + (cpaTone ? " ar-delta--" + cpaTone : "")}>
                   {view.delta?.cpaPct !== undefined
-                    ? <>{fmtSignedPct(view.delta.cpaPct)} vs {monthLabel(view.delta.month)}</>
+                    ? <>{arrow(view.delta.cpaPct)} {fmtSignedPct(view.delta.cpaPct)} vs {monthLabel(view.delta.month)}</>
                     : <span className="ar-delta--none">First month on record</span>}
                 </p>
                 <div className="ar-minibars">
