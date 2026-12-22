@@ -1,0 +1,73 @@
+/* The Material 3 design system the Ad Reporting and Client Goals mockups were
+   drawn in -- NOT the app's own tokens.
+
+   Both modules came from the same design, and the first Ad Reporting build used
+   the app's tokens so it wouldn't look like a transplant; the result was flat
+   and visibly worse than the design it came from. These live in one file rather
+   than once per module so the two cannot drift apart: a module opts in by
+   putting `pg-m3` on its root element, next to its own `ar-root` / `cg-root`.
+
+   What the design actually does, and a house-token version didn't:
+
+   - FIVE surface levels, not one. Material 3's container ramp
+     (lowest -> low -> container -> high -> highest) carries the depth. A page of
+     identical cards on one grey is what flat looks like; keep nesting one step
+     up the ramp.
+     The mockups drew a hairline outline around each card and used no shadow at
+     all. We do the opposite, on purpose: CARDS ARE BORDERLESS APP-WIDE -- see
+     .ov-card and .wr-card, which declare the hairline and then set it to
+     transparent -- and lift with --shadow-sm/--shadow-md instead. An outlined
+     tile read as a transplant next to every other module.
+   - Space Grotesk 600 for anything that reads as a figure, Geist for titles,
+     body and labels, Space Mono for machine text. Three faces doing three jobs,
+     rather than one family at four sizes.
+   - `tabular-nums` on every figure, so columns of numbers line up.
+
+   Scoped to `.pg-m3` so none of it leaks into the rest of the app, and both
+   themes are defined -- the mockups shipped a full light palette too, and the
+   app's theme toggle still has to work inside these modules. */
+
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Geist:wght@400;500;600&family=Space+Mono&display=swap');
+
+.pg-m3 {
+  /* Material 3 dark palette, verbatim from the mockup's tailwind config. */
+  --m3-bg:        #111319;   /* dark-background / surface               */
+  --m3-lowest:    #0C0E14;   /* surface-container-lowest — wells, tracks */
+  --m3-low:       #191B21;   /* surface-container-low — ordinary cards   */
+  --m3-mid:       #1D1F26;   /* surface-container — the card that leads  */
+  --m3-high:      #282A30;   /* surface-container-high — nested panels   */
+  --m3-highest:   #33353B;   /* surface-container-highest — chips        */
+  --m3-outline:   #484555;   /* outline-variant — every hairline         */
+  --m3-ink:       #E2E2EA;
+  --m3-ink-dim:   #C9C4D8;
+  --m3-ink-faint: #938EA1;
+  --m3-primary:   #CABEFF;
+  --m3-primary-c: #947DFF;
+  --m3-on-primary:#31009A;
+  --m3-success:   #4AE176;
+  --m3-warning:   #FFB95F;
+  --m3-error:     #FFB3AD;
+  --m3-warn-bg:   #653E00;
+  --m3-on-warn:   #FFDDB8;
+
+  --m3-page: #0C0E14;
+  --m3-r-sm: 6px; --m3-r: 8px; --m3-r-md: 12px; --m3-r-lg: 16px;
+  --m3-display: "Space Grotesk", var(--font-body), sans-serif;
+  --m3-body: "Geist", var(--font-body), sans-serif;
+  --m3-mono: "Space Mono", var(--font-mono), monospace;
+
+  /* No background of its own: the app-wide aurora (AuroraBackdrop.jsx) has to
+     show through here exactly as it does in every other module. */
+  background: transparent;
+  color: var(--m3-ink);
+  font-family: var(--m3-body);
+}
+:root[data-theme="light"] .pg-m3 {
+  --m3-bg: #FAF8FF; --m3-lowest: #FFFFFF; --m3-low: #F3F3FB; --m3-mid: #EDEDF6;
+  --m3-high: #E7E7F0; --m3-highest: #E2E2EA; --m3-outline: #C9C4D8;
+  --m3-ink: #191B21; --m3-ink-dim: #484555; --m3-ink-faint: #797587;
+  --m3-primary: #5E39E0; --m3-primary-c: #7757FA; --m3-on-primary: #FFFFFF;
+  --m3-success: #006E2F; --m3-warning: #855300; --m3-error: #B91A24;
+  --m3-warn-bg: #FFDDB8; --m3-on-warn: #2A1700; --m3-page: #FAF8FF;
+}
+

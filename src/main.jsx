@@ -4,7 +4,9 @@ import "./styles/colors_and_type.css";
 import "./styles/app.css";
 import "./overview.css";
 import "./wages.css";
+import "./styles/m3.css";
 import "./adreporting.css";
+import "./clientgoals.css";
 import "./login.css";
 import Shell from "./Shell.jsx";
 

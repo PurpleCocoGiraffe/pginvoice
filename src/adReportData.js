@@ -337,25 +337,14 @@ export const TONE_COLORS = {
 };
 
 // ---- formatting ------------------------------------------------------------
-// Null always prints as "n/a", never as 0 -- same rule as wagesFormat.js.
-const NA = "n/a";
-export const fmtMoney = (v, currency = "AUD") => (v === null || v === undefined ? NA
-  : `$${Math.round(v).toLocaleString("en-AU")}${currency && currency !== "AUD" ? ` ${currency}` : ""}`);
-export const fmtMoney2 = (v) => (v === null || v === undefined ? NA : `$${v.toFixed(2)}`);
-export const fmtNum = (v) => (v === null || v === undefined ? NA : Math.round(v).toLocaleString("en-AU"));
-export const fmtX = (v) => (v === null || v === undefined ? NA : `${v.toFixed(1)}x`);
-export const fmtPct = (v, dp = 2) => (v === null || v === undefined ? NA : `${(v * 100).toFixed(dp)}%`);
-export const fmtSignedPct = (v) => (v === null || v === undefined ? NA
-  : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v * 100).toFixed(0)}%`);
+// These live in m3Format.js, shared with Client Goals so the two modules cannot
+// print the same figure two different ways. Re-exported here, so this module's
+// own callers and tests see no change.
+export { NA, fmtMoney, fmtMoney2, fmtNum, fmtPct, fmtSignedPct, fmtHours, monthLabel } from "./m3Format.js";
+import { NA, monthLabel } from "./m3Format.js";
 
-export function monthLabel(month) {
-  if (!month || !/^\d{4}-\d{2}$/.test(month)) return month || NA;
-  const [y, m] = month.split("-").map(Number);
-  // Day 1 at noon UTC: far enough from either boundary that no timezone can
-  // shift it into the neighbouring month (the off-by-one this codebase has
-  // been bitten by before).
-  return new Date(Date.UTC(y, m - 1, 1, 12)).toLocaleDateString("en-AU", { month: "long", year: "numeric", timeZone: "UTC" });
-}
+// A ROAS multiple -- ad-specific, so it stays here.
+export const fmtX = (v) => (v === null || v === undefined ? NA : `${v.toFixed(1)}x`);
 
 // Months to offer in the picker: every month the client has a report or history
 // for, plus the current month, newest first.

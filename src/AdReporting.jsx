@@ -310,7 +310,7 @@ export default function AdReporting() {
   const ctrTone = toneAgainstTarget(totals?.ctr, targets.ctr);
 
   return (
-    <div className={"pg-app ar-root" + (shownCampaign ? " pg-app--drawer" : "") + (campaignExiting ? " pg-app--drawer-closing" : "")}>
+    <div className={"pg-app ar-root pg-m3" + (shownCampaign ? " pg-app--drawer" : "") + (campaignExiting ? " pg-app--drawer-closing" : "")}>
       <div className="pg-container">
         <div className="pg-app-header">
           <div>
