@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   ALL_PLATFORMS, normalizeReport, buildAdView, deriveTotals, spendSplit, topAd,
   platformTabsFor, deltaVsPrevious, toneAgainstTarget, monthLabel, monthOptionsFor,
-  campaignMetrics, ratio, fmtX, fmtPct, fmtMoney, fmtSignedPct, num,
+  campaignMetrics, ratio, fmtX, fmtPct, fmtMoney, fmtSignedPct, num, roasSparklineMonths,
 } from "./adReportData.js";
 import { PLACEHOLDER_REPORTS } from "./adReportPlaceholder.js";
 
@@ -242,5 +242,46 @@ describe("campaignMetrics", () => {
     expect(c.roas).toBe(2.5);
     expect(c.cpa).toBe(50);
     expect(c.ctr).toBe(0.02);
+  });
+});
+
+// The trend's axis names its own ends from sparklineMonths. If that array ever
+// stops lining up index-for-index with sparkline's points, the chart keeps
+// drawing and silently labels the wrong months -- exactly the kind of quiet
+// wrongness this suite exists to pin.
+describe("roasSparklineMonths", () => {
+  const withHistory = (months, month) => normalizeReport({
+    client: "C", month, currency: "AUD",
+    campaigns: [camp({})],
+    history: months.map((m) => ({ month: m, spend: 100, revenue: 400, leads: 4 })),
+  });
+
+  it("gives one month per sparkline point, in the same order", () => {
+    const r = withHistory(["2026-09", "2026-10", "2026-11"], "2026-12");
+    const view = buildAdView(r, ALL_PLATFORMS);
+    expect(view.sparkline).not.toBeNull();
+    expect(view.sparklineMonths).toHaveLength(view.sparkline.length);
+    expect(view.sparklineMonths[0]).toBe("2026-09");
+    // The month being viewed has no history row, so it is appended last.
+    expect(view.sparklineMonths[view.sparklineMonths.length - 1]).toBe("2026-12");
+  });
+
+  it("does not append the viewed month twice when history already holds it", () => {
+    const r = withHistory(["2026-11", "2026-12"], "2026-12");
+    const view = buildAdView(r, ALL_PLATFORMS);
+    expect(view.sparklineMonths).toEqual(["2026-11", "2026-12"]);
+    expect(view.sparklineMonths).toHaveLength(view.sparkline.length);
+  });
+
+  it("drops history after the month being viewed, as the points do", () => {
+    const r = withHistory(["2026-10", "2026-11", "2027-03"], "2026-12");
+    expect(roasSparklineMonths(r)).toEqual(["2026-10", "2026-11", "2026-12"]);
+  });
+
+  it("is null alongside a sparkline that has too few points to be a trend", () => {
+    const r = withHistory([], "2026-12");
+    const view = buildAdView(r, ALL_PLATFORMS);
+    expect(view.sparkline).toBeNull();
+    expect(view.sparklineMonths).toBeNull();
   });
 });

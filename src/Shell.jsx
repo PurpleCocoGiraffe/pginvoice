@@ -3,6 +3,7 @@ import { LayoutDashboard, FileText, BarChart3, TrendingUp, CalendarDays, Clock, 
 import Overview from "./Overview.jsx";
 import PlaceholderPage from "./PlaceholderPage.jsx";
 import LoginScreen from "./LoginScreen.jsx";
+import AuroraBackdrop from "./AuroraBackdrop.jsx";
 import PGReconciliation from "./App.jsx";
 import CapacityDashboard from "./CapacityDashboard.jsx";
 import PerformanceScorecard from "./PerformanceScorecard.jsx";
@@ -339,6 +340,10 @@ export default function Shell() {
   const username = session.user?.email?.split("@")[0] || "Account";
 
   return (
+    <>
+      {/* Behind everything, inert. The sign-in screen has its own, at full
+          strength; this is the light form, which the shell's surfaces sit on. */}
+      <AuroraBackdrop theme={theme} />
     <div className="pg-shell">
       {sheetShown && <div className={"pg-sidebar-backdrop" + (sheetExiting ? " pg-sidebar-backdrop--closing" : "")} onClick={() => setMobileNavOpen(false)} />}
       <aside className={"pg-sidebar" + (collapsed ? " pg-sidebar--collapsed" : "") + (sheetShown ? " pg-sidebar--mobile-open" : "") + (sheetExiting ? " pg-sidebar--mobile-closing" : "")}>
@@ -468,5 +473,6 @@ export default function Shell() {
         </button>
       </nav>
     </div>
+    </>
   );
 }
