@@ -23,6 +23,7 @@ import {
 import { fmtH, fmtSigned, fmtPct, fmtDay, monthLabel } from "./wagesFormat.js";
 import { billableTone } from "./wagesCalc.js";
 import { WageCard, StatusPill, ReviewDots, overUnderText, expectedText, TabBar, tabPanelProps } from "./WageCard.jsx";
+import { useExitTransition } from "./exitTransition.js";
 import { WageDrawer, HoursInput } from "./WageDrawer.jsx";
 import { XeroPasteDialog } from "./XeroPasteDialog.jsx";
 import { WageSettings } from "./WageSettings.jsx";
@@ -109,13 +110,13 @@ function ExportMenu({ disabled, onWorkbook, onCsv }) {
   );
 }
 
-function ConfirmDialog({ title, children, confirmLabel, onConfirm, onClose, disabled, busy, error }) {
+function ConfirmDialog({ title, children, confirmLabel, onConfirm, onClose, disabled, busy, error, exiting }) {
   useEscape(onClose);
   const dialogRef = useFocusTrap();
   return (
     <>
-      <div className="wr-drawer-backdrop" onClick={onClose} aria-hidden="true" />
-      <div ref={dialogRef} tabIndex={-1} className="wr-modal wr-modal--small" role="dialog" aria-modal="true" aria-labelledby="wr-confirm-title">
+      <div className={"wr-drawer-backdrop" + (exiting ? " wr-drawer-backdrop--closing" : "")} onClick={onClose} aria-hidden="true" />
+      <div ref={dialogRef} tabIndex={-1} className={"wr-modal wr-modal--small" + (exiting ? " wr-modal--closing" : "")} role="dialog" aria-modal="true" aria-labelledby="wr-confirm-title">
         <div className="wr-modal__head">
           <h2 id="wr-confirm-title" className="wr-modal__title">{title}</h2>
           <button type="button" className="wr-iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>
@@ -345,6 +346,9 @@ function WagesReviewInner() {
   const ordered = prefs.view === "cards" ? groups.flatMap((g) => g.lines) : filtered;
   const drawerIdx = ordered.findIndex((l) => l.person_id === drawerId);
   const drawerLine = drawerIdx >= 0 ? ordered[drawerIdx] : (view?.lines.find((l) => l.person_id === drawerId) || null);
+  // Drawer and dialogs stay mounted for their exit animation (exitTransition.js).
+  const [shownDrawerLine, drawerExiting] = useExitTransition(drawerLine);
+  const [shownDialog, dialogExiting] = useExitTransition(dialog);
   const monthText = monthLabel(monthKey);
   const offset = monthOffsetFor(monthKey);
   const wagePeople = ok("wagePeople") ? src.wagePeople.data : [];
@@ -676,10 +680,11 @@ function WagesReviewInner() {
         </>}
       </div>}
 
-      {drawerLine && view && (
+      {shownDrawerLine && view && (
         <WageDrawer
-          key={drawerLine.person_id}
-          line={drawerLine} view={view} monthText={monthText} closed={closed} initialTab={drawerTab}
+          key={shownDrawerLine.person_id}
+          exiting={drawerExiting}
+          line={shownDrawerLine} view={view} monthText={monthText} closed={closed} initialTab={drawerTab}
           position={drawerIdx >= 0 ? `${drawerIdx + 1} of ${ordered.length}` : ""}
           onClose={closeDrawer}
           onPrev={drawerIdx > 0 ? () => setDrawerId(ordered[drawerIdx - 1].person_id) : null}
@@ -688,13 +693,13 @@ function WagesReviewInner() {
         />
       )}
 
-      {dialog === "paste" && view && !closed && (
-        <XeroPasteDialog monthText={monthText} people={pastePeople}
+      {shownDialog === "paste" && view && !closed && (
+        <XeroPasteDialog monthText={monthText} people={pastePeople} exiting={dialogExiting}
           currentL={Object.fromEntries(view.lines.map((l) => [l.person_id, l.L]))}
           nameMap={view.settings.xero_name_map} onApply={applyPaste} onClose={() => setDialog(null)} />
       )}
-      {dialog === "close" && view && (
-        <ConfirmDialog title={`Close ${monthText}?`} confirmLabel={pendingCount ? "Saving…" : "Close month"} onConfirm={doClose} onClose={() => setDialog(null)}
+      {shownDialog === "close" && view && (
+        <ConfirmDialog exiting={dialogExiting} title={`Close ${monthText}?`} confirmLabel={pendingCount ? "Saving…" : "Close month"} onConfirm={doClose} onClose={() => setDialog(null)}
           busy={action.busy} error={action.error} disabled={pendingCount > 0}>
           <p className="wr-note wr-note--strong">Closing reloads everything and freezes every figure as it is then. Hours become read-only; comments stay editable. You can reopen later with a reason.</p>
           {pendingCount > 0 && <p className="wr-note" role="status">Waiting for {pendingCount} change{pendingCount === 1 ? "" : "s"} to finish saving…</p>}
@@ -703,8 +708,8 @@ function WagesReviewInner() {
           ) : <p className="wr-note">Nothing outstanding.</p>}
         </ConfirmDialog>
       )}
-      {dialog === "reopen" && view && (
-        <ConfirmDialog title={`Reopen ${monthText}?`} confirmLabel="Reopen month" onConfirm={doReopen} onClose={() => setDialog(null)} busy={action.busy} error={action.error} disabled={!reopenReason.trim()}>
+      {shownDialog === "reopen" && view && (
+        <ConfirmDialog exiting={dialogExiting} title={`Reopen ${monthText}?`} confirmLabel="Reopen month" onConfirm={doReopen} onClose={() => setDialog(null)} busy={action.busy} error={action.error} disabled={!reopenReason.trim()}>
           <p className="wr-note wr-note--strong">Reopening discards the snapshot: figures go back to live ClickUp, leave and rules until the month is closed again.</p>
           <label className="pg-field">
             <span className="pg-field__label">Reason (required)</span>

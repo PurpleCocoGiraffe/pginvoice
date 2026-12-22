@@ -19,7 +19,7 @@ const IGNORE = "__ignore";
 // Nothing is applied while any pasted line is unreadable (unless the admin ticks "Ignore
 // N unreadable lines") or any row is unresolved. A first-name-only match is preselected
 // but stays unresolved until it's confirmed (tick, or picking the person explicitly).
-export function XeroPasteDialog({ monthText, people, currentL, nameMap, onApply, onClose }) {
+export function XeroPasteDialog({ monthText, people, currentL, nameMap, onApply, onClose, exiting }) {
   const [text, setText] = useState("");
   const [picks, setPicks] = useState({}); // row index -> person_id | IGNORE
   const [confirmed, setConfirmed] = useState({}); // row index -> true (first-name suggestion accepted)
@@ -78,8 +78,8 @@ export function XeroPasteDialog({ monthText, people, currentL, nameMap, onApply,
 
   return (
     <>
-      <div className="wr-drawer-backdrop" onClick={onClose} aria-hidden="true" />
-      <div ref={dialogRef} tabIndex={-1} className="wr-modal" role="dialog" aria-modal="true" aria-labelledby="wr-paste-title">
+      <div className={"wr-drawer-backdrop" + (exiting ? " wr-drawer-backdrop--closing" : "")} onClick={onClose} aria-hidden="true" />
+      <div ref={dialogRef} tabIndex={-1} className={"wr-modal" + (exiting ? " wr-modal--closing" : "")} role="dialog" aria-modal="true" aria-labelledby="wr-paste-title">
         <div className="wr-modal__head">
           <h2 id="wr-paste-title" className="wr-modal__title"><ClipboardPaste size={16} aria-hidden="true" /> Paste from Xero · {monthText}</h2>
           <button type="button" className="wr-iconbtn" onClick={onClose} aria-label="Close"><X size={16} /></button>

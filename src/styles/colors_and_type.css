@@ -66,6 +66,11 @@
      travelling the height of the sidebar lags behind the click it answers. */
   --dur-nav:  0.26s;
   --dur-pane: 0.32s;
+  /* Opening vs closing: arriving is noticed, dismissing gets out of the way.
+     --dur-exit is also how long useExitTransition holds an unmount back, so the
+     two must stay in step -- see src/exitTransition.js. */
+  --dur-pop:  0.14s;
+  --dur-exit: 0.18s;
 }
 
 /* ============================================================================
