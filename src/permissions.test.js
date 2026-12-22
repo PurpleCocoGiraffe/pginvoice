@@ -270,33 +270,34 @@ describe("groupNav", () => {
   const keysOf = (items) => items.map((i) => i.key);
 
   it("folds the children under one parent, where the first of them stood", () => {
-    const out = groupNav(nav(["overview", "clients", "adreporting", "goals", "webanalytics", "wip", "bdm"]));
-    expect(keysOf(out)).toEqual(["overview", "clients", "clientreporting", "bdm"]);
+    const out = groupNav(nav(["overview", "timesheet", "adreporting", "goals", "webanalytics", "wip", "bdm"]));
+    expect(keysOf(out)).toEqual(["overview", "timesheet", "clientreporting", "bdm"]);
     const group = out.find((i) => i.key === "clientreporting");
     expect(group.group).toBe(true);
     expect(group.label).toBe("Client Reporting");
-    expect(keysOf(group.children)).toEqual(["adreporting", "goals", "webanalytics", "wip"]);
+    // Client Goals leads, which is NOT the order these sit in in NAV_MODULES.
+    expect(keysOf(group.children)).toEqual(["goals", "adreporting", "webanalytics", "wip"]);
   });
 
   it("orders the children as NAV_GROUPS lists them, not as they arrive", () => {
     const out = groupNav(nav(["wip", "webanalytics", "goals", "adreporting"]));
-    expect(keysOf(out[0].children)).toEqual(["adreporting", "goals", "webanalytics", "wip"]);
+    expect(keysOf(out[0].children)).toEqual(["goals", "adreporting", "webanalytics", "wip"]);
   });
 
   it("folds Operations where Capacity Planning stood, keeping the rest in order", () => {
     const out = groupNav(nav(["overview", "invoicing", "capacity", "team", "clients", "timesheet", "accruals", "performance", "wages"]));
-    expect(keysOf(out)).toEqual(["overview", "invoicing", "operations", "clients", "timesheet", "wages"]);
+    expect(keysOf(out)).toEqual(["overview", "invoicing", "operations", "timesheet", "wages"]);
     const group = out.find((i) => i.key === "operations");
     expect(group.group).toBe(true);
     expect(group.label).toBe("Operations");
-    expect(keysOf(group.children)).toEqual(["capacity", "team", "accruals", "performance"]);
+    expect(keysOf(group.children)).toEqual(["capacity", "team", "clients", "accruals", "performance"]);
   });
 
   it("folds both groups in one pass, each where its own first child stood", () => {
     const out = groupNav(nav(["overview", "capacity", "clients", "accruals", "goals", "bdm", "adreporting"]));
-    expect(keysOf(out)).toEqual(["overview", "operations", "clients", "clientreporting", "bdm"]);
-    expect(keysOf(out[1].children)).toEqual(["capacity", "accruals"]);
-    expect(keysOf(out[3].children)).toEqual(["adreporting", "goals"]);
+    expect(keysOf(out)).toEqual(["overview", "operations", "clientreporting", "bdm"]);
+    expect(keysOf(out[1].children)).toEqual(["capacity", "clients", "accruals"]);
+    expect(keysOf(out[2].children)).toEqual(["goals", "adreporting"]);
   });
 
   it("no module is claimed by two groups", () => {
