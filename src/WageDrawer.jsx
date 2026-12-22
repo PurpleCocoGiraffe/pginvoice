@@ -142,7 +142,7 @@ const TABS = [
 
 // The drawer remounts per person (keyed by person_id), so the page restores focus to the
 // card/row that opened it on close; this only moves focus in and keeps Tab inside.
-export function WageDrawer({ line, view, monthText, closed, initialTab = "recon", position, onClose, onPrev, onNext, onSaveLine }) {
+export function WageDrawer({ line, view, monthText, closed, initialTab = "recon", position, onClose, onPrev, onNext, onSaveLine, exiting }) {
   const [tab, setTab] = useState(initialTab);
   const closeRef = useRef(null);
   const dialogRef = useFocusTrap({ initialFocusRef: closeRef, restoreFocus: false });
@@ -153,8 +153,8 @@ export function WageDrawer({ line, view, monthText, closed, initialTab = "recon"
 
   return (
     <>
-      <div className="wr-drawer-backdrop" onClick={onClose} aria-hidden="true" />
-      <aside ref={dialogRef} tabIndex={-1} className="wr-drawer" role="dialog" aria-modal="true" aria-label={`${line.name}: ${monthText} wage reconciliation`}>
+      <div className={"wr-drawer-backdrop" + (exiting ? " wr-drawer-backdrop--closing" : "")} onClick={onClose} aria-hidden="true" />
+      <aside ref={dialogRef} tabIndex={-1} className={"wr-drawer" + (exiting ? " wr-drawer--closing" : "")} role="dialog" aria-modal="true" aria-label={`${line.name}: ${monthText} wage reconciliation`}>
         <div className="wr-drawer__bar">
           <button type="button" className="wr-iconbtn" onClick={onPrev} disabled={!onPrev} aria-label="Previous person"><ChevronLeft size={16} /></button>
           <span className="wr-drawer__pos">{position}</span>

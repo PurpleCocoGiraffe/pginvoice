@@ -15,6 +15,7 @@ import { CLICKUP_DB_KEY, PG_CLIENTS_KEY, CAP_PEOPLE_KEY } from "./storageKeys.js
 import { SEED_PEOPLE, loadKey as loadCapKey } from "./capacityData.js";
 import { ClientAvatar, PersonAvatar, resizePhotoFile } from "./avatar.jsx";
 import { useDismissable, useEscape } from "./useDismissable.js";
+import { useExitTransition } from "./exitTransition.js";
 import { adelaideDateKey } from "./dateMath.js";
 
 // Popover for a client's logo -- upload an image directly, or type in the
@@ -598,7 +599,7 @@ function FixedFeeEditor({ client, onSaved }) {
 }
 
 function ClientProfileDrawer({
-  client: c, events, folderSet, folderList, costCentreInfo, isDynamic, capPeople,
+  client: c, exiting, events, folderSet, folderList, costCentreInfo, isDynamic, capPeople,
   editingFolder, draftFolder, savingFolder, folderMenuOpen, folderSuggestions,
   onStartEditFolder, onDraftFolderChange, onFolderFocus, onFolderBlur, onSaveFolder, onCancelEditFolder,
   managingCostCentres, draftCostCentreFolder, draftCostCentreKind, savingCostCentre,
@@ -617,7 +618,7 @@ function ClientProfileDrawer({
   const assigned = new Set([c.clickupFolder, ...costCentres, ...subProjects].filter(Boolean));
 
   return (
-    <aside className="pg-drawer pg-drawer--push" role="dialog" aria-label={`${c.client} detail`}>
+    <aside className={"pg-drawer pg-drawer--push" + (exiting ? " pg-drawer--closing" : "")} role="dialog" aria-label={`${c.client} detail`}>
       <div className="pg-drawer__header">
         <button className="pg-drawer__icon-btn" onClick={onClose} aria-label="Back" title="Back">
           <ArrowLeft size={16} />
@@ -1486,13 +1487,14 @@ export default function Clients({ canWrite = false, costCentres: costCentreSourc
   }, [clients]);
 
   const openC = openClient ? filtered.find((c) => c.client === openClient) || (clients || []).find((c) => c.client === openClient) : null;
-  const openCostCentreInfo = openC ? costCentreInfo.info.get(openC.client) : null;
-  const openIsDynamic = openC ? isDynamicCostCentreClient(openC.client) : null;
+  // Held for the drawer's slide-out after close (exitTransition.js); the list's own
+  // state keeps using openC, so closing is immediate everywhere but the drawer.
+  const [shownC, drawerExiting] = useExitTransition(openC);
 
   if (clients === null) return <div className="pg-cap-container"><div className="pg-empty">Loading…</div></div>;
 
   return (
-    <div className={"pg-app pg-app--invoicing" + (openC ? " pg-app--drawer-open" : "")}>
+    <div className={"pg-app pg-app--invoicing" + (shownC ? " pg-app--drawer-open" : "") + (drawerExiting ? " pg-app--drawer-closing" : "")}>
       <div className={"pg-cap-container pg-container" + (openC ? " pg-container--dimmed" : "")}>
         <div className="pg-app-header">
           <div>
@@ -1600,25 +1602,26 @@ export default function Clients({ canWrite = false, costCentres: costCentreSourc
         <p className="pg-footnote">Purple Giraffe · Clients · Transitions, consultant reassignments, and offboarding are scheduled by effective date and applied automatically once that date arrives.</p>
       </div>
 
-      {openC && (
+      {shownC && (
         <ClientProfileDrawer
-          client={openC}
-          events={clientEvents.filter((e) => e.client === openC.client)}
+          client={shownC}
+          exiting={drawerExiting}
+          events={clientEvents.filter((e) => e.client === shownC.client)}
           folderSet={folderSet}
           folderList={folderList}
-          costCentreInfo={openCostCentreInfo}
-          isDynamic={openIsDynamic}
+          costCentreInfo={costCentreInfo.info.get(shownC.client) || null}
+          isDynamic={isDynamicCostCentreClient(shownC.client)}
           capPeople={capPeople}
           editingFolder={editingFolder}
           draftFolder={draftFolder}
           savingFolder={savingFolder}
           folderMenuOpen={folderMenuOpen}
           folderSuggestions={folderSuggestions}
-          onStartEditFolder={() => { setEditingFolder(true); setDraftFolder(openC.clickupFolder || ""); setFolderMenuOpen(true); }}
+          onStartEditFolder={() => { setEditingFolder(true); setDraftFolder(shownC.clickupFolder || ""); setFolderMenuOpen(true); }}
           onDraftFolderChange={(v) => { setDraftFolder(v); setFolderMenuOpen(true); }}
           onFolderFocus={() => setFolderMenuOpen(true)}
           onFolderBlur={() => setTimeout(() => setFolderMenuOpen(false), 150)}
-          onSaveFolder={(f) => saveFolder(openC.client, f)}
+          onSaveFolder={(f) => saveFolder(shownC.client, f)}
           onCancelEditFolder={() => { setEditingFolder(false); setFolderMenuOpen(false); }}
           managingCostCentres={managingCostCentres}
           draftCostCentreFolder={draftCostCentreFolder}
@@ -1628,16 +1631,16 @@ export default function Clients({ canWrite = false, costCentres: costCentreSourc
           onCancelManageCostCentres={() => { setManagingCostCentres(false); setDraftCostCentreFolder(""); }}
           onDraftCostCentreFolderChange={setDraftCostCentreFolder}
           onDraftCostCentreKindChange={setDraftCostCentreKind}
-          onAddCostCentre={() => addCostCentre(openC.client)}
-          onRemoveCostCentre={(f, kind) => removeCostCentre(openC.client, f, kind)}
+          onAddCostCentre={() => addCostCentre(shownC.client)}
+          onRemoveCostCentre={(f, kind) => removeCostCentre(shownC.client, f, kind)}
           profileFor={profileForFolder}
-          onOpenProfile={(f) => openFolderProfile(f, openC.client)}
-          parentClient={openC.clickupFolder ? costCentreInfo.parentOf.get(openC.clickupFolder) || null : null}
+          onOpenProfile={(f) => openFolderProfile(f, shownC.client)}
+          parentClient={shownC.clickupFolder ? costCentreInfo.parentOf.get(shownC.clickupFolder) || null : null}
           onOpenClient={openDrawer}
           editingLogo={editingLogo}
           onToggleLogoEditor={() => setEditingLogo((o) => !o)}
           onLogoSaved={(patch) => {
-            setClients((prev) => prev.map((x) => (x.client !== openC.client ? x : { ...x, ...patch })));
+            setClients((prev) => prev.map((x) => (x.client !== shownC.client ? x : { ...x, ...patch })));
             setEditingLogo(false);
           }}
           onClose={() => setOpenClient(null)}

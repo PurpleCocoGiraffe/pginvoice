@@ -22,6 +22,7 @@ import { PG_COST_CENTRES_KEY, THEME_KEY, COLLAPSE_KEY } from "./storageKeys.js";
 import { fetchOwnProfile, fetchOwnAccess, ROLE_LABELS } from "./usersSync.js";
 import { visibleNav, bottomNavFor, reachableKeys, canSee, settingsTabsFor, resolveAccess, isMissingRpcError, moduleScopeProps } from "./permissions.js";
 import { fetchClientDirectory, directoryToInputs } from "./clientDirectory.js";
+import { useExitTransition } from "./exitTransition.js";
 
 // Which nav items a user gets comes from permissions.js (driven by pginvoice_my_access());
 // this only adds the icons. Order/labels live there and are pinned by permissions.test.js.
@@ -180,6 +181,10 @@ export default function Shell() {
   // 760px, and this opens it as a full-screen sheet instead of the desktop
   // collapse-to-icons behavior, per §15 "navigation becomes a sheet" on mobile.
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // The sheet and its scrim stay up for their exit animation after a tap closes
+  // them (exitTransition.js); `mobileNavOpen` itself flips immediately, so the
+  // "More" tab's own state and every nav action react at once.
+  const [sheetShown, sheetExiting] = useExitTransition(mobileNavOpen);
   const goTo = (key) => { setActive(key); setMobileNavOpen(false); };
 
   // Applied on <html> (not just the shell) so the whole document — including anything
@@ -363,8 +368,8 @@ export default function Shell() {
 
   return (
     <div className="pg-shell">
-      {mobileNavOpen && <div className="pg-sidebar-backdrop" onClick={() => setMobileNavOpen(false)} />}
-      <aside className={"pg-sidebar" + (collapsed ? " pg-sidebar--collapsed" : "") + (mobileNavOpen ? " pg-sidebar--mobile-open" : "")}>
+      {sheetShown && <div className={"pg-sidebar-backdrop" + (sheetExiting ? " pg-sidebar-backdrop--closing" : "")} onClick={() => setMobileNavOpen(false)} />}
+      <aside className={"pg-sidebar" + (collapsed ? " pg-sidebar--collapsed" : "") + (sheetShown ? " pg-sidebar--mobile-open" : "") + (sheetExiting ? " pg-sidebar--mobile-closing" : "")}>
         <div className="pg-sidebar__brand">
           <img
             src={collapsed
