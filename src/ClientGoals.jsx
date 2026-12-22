@@ -2,14 +2,18 @@ import React, { useEffect, useMemo, useState, useCallback } from "react";
 import {
   Hash, CheckCircle2, DollarSign, ToggleRight, Target as TargetIcon, Layers, Share2,
   FileText, Mail, BarChart3, Building2, CalendarDays, Eye, EyeOff, ClipboardCheck,
-  Zap, ChevronDown, Clock, Flag,
+  Zap, ChevronDown, Clock, Flag, Pencil, Plus,
 } from "lucide-react";
 import ArSelect from "./ArSelect.jsx";
+import ClientGoalsEditor from "./ClientGoalsEditor.jsx";
+import { useExitTransition } from "./exitTransition.js";
 import {
   buildGoalsView, wipNote, ACTIVITY_STATES, isDelivered,
 } from "./clientGoalsData.js";
 import {
-  goalClients, goalMonthsFor, loadGoalReport, GOAL_SOURCE_LABELS, GOAL_SOURCE_PLACEHOLDER,
+  goalClients, goalMonthsFor, loadGoalReport, saveGoalReport, deleteGoalReport,
+  templateFromPlaceholder, isPlaceholderClient, goalsTableMissing,
+  GOAL_SOURCE_LABELS, GOAL_SOURCE_PLACEHOLDER, GOAL_SOURCE_STORED,
   DEFAULT_GOAL_CLIENT, DEFAULT_GOAL_MONTH,
 } from "./clientGoalsSource.js";
 import { monthLabel, fmtMoney, fmtNum, fmtHours, NA } from "./m3Format.js";
@@ -155,7 +159,7 @@ function TargetRow({ target, position, open, onToggle, clientView }) {
               <span className={"cg-task__state" + (isDelivered(a) ? " is-done" : "")} aria-hidden="true">
                 {isDelivered(a) ? <CheckCircle2 size={15} /> : <span className="cg-task__ring" />}
               </span>
-              {!clientView && <span className="cg-task__id">{a.id}</span>}
+              {!clientView && a.ref && <span className="cg-task__id">{a.ref}</span>}
               <span className="cg-task__title">{a.title}</span>
               <span className="cg-task__hours">{a.hours === null ? NA : fmtHours(a.hours)}</span>
               <span className={"cg-state cg-state--" + a.status}>{ACTIVITY_STATES[a.status]}</span>
@@ -172,18 +176,41 @@ export default function ClientGoals() {
   const [clients, setClients] = useState([]);
   const [client, setClient] = useState(null);
   const [month, setMonth] = useState(null);
+  const [months, setMonths] = useState([]);
   const [loaded, setLoaded] = useState(null);
   const [clientView, setClientView] = useState(false);
   const [openTarget, setOpenTarget] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [loading, setLoading] = useState(true);
+  // A failed read is shown as a failed read. It must never look like "this
+  // client has no goals yet" -- that is the mistake capacityStore's loadState
+  // made once, and it wrote a seed straight over real data.
+  const [loadError, setLoadError] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [notDeployed, setNotDeployed] = useState(false);
+  const [heldEditing, editorExiting] = useExitTransition(editing);
 
   useEffect(() => {
-    const names = goalClients();
-    setClients(names);
-    setClient((c) => c || (names.includes(DEFAULT_GOAL_CLIENT) ? DEFAULT_GOAL_CLIENT : names[0] || null));
-  }, []);
+    let live = true;
+    goalClients().then((names) => {
+      if (!live) return;
+      setClients(names);
+      setClient((c) => c || (names.includes(DEFAULT_GOAL_CLIENT) ? DEFAULT_GOAL_CLIENT : names[0] || null));
+    }).catch((e) => { if (live) setLoadError(e?.message || String(e)); });
+    return () => { live = false; };
+  }, [reloadKey]);
 
-  const months = useMemo(() => (client ? goalMonthsFor(client, thisMonth) : []), [client, thisMonth]);
+  useEffect(() => {
+    if (!client) { setMonths([]); return undefined; }
+    let live = true;
+    goalMonthsFor(client, thisMonth)
+      .then((ms) => { if (live) setMonths(ms); })
+      .catch((e) => { if (live) setLoadError(e?.message || String(e)); });
+    return () => { live = false; };
+  }, [client, thisMonth, reloadKey]);
 
   useEffect(() => {
     if (!months.length) { setMonth(null); return; }
@@ -191,9 +218,44 @@ export default function ClientGoals() {
   }, [months]);
 
   useEffect(() => {
-    if (!client || !month) { setLoaded(null); return; }
-    setLoaded(loadGoalReport(client, month));
-    setOpenTarget(null);
+    if (!client || !month) { setLoaded(null); setLoading(false); return undefined; }
+    let live = true;
+    setLoading(true);
+    setLoadError(null);
+    loadGoalReport(client, month)
+      .then((res) => { if (!live) return; setLoaded(res); setOpenTarget(null); setNotDeployed(goalsTableMissing()); })
+      .catch((e) => { if (live) { setLoaded(null); setLoadError(e?.message || String(e)); } })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [client, month, reloadKey]);
+
+  const saveGoals = useCallback(async (draft) => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const res = await saveGoalReport({ ...draft, client, month });
+      setLoaded(res);
+      setEditing(false);
+      setReloadKey((k) => k + 1);   // a brand-new month joins the pickers
+    } catch (e) {
+      setSaveError(e?.message || String(e));
+    } finally {
+      setSaving(false);
+    }
+  }, [client, month]);
+
+  const removeGoals = useCallback(async () => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await deleteGoalReport(client, month);
+      setEditing(false);
+      setReloadKey((k) => k + 1);
+    } catch (e) {
+      setSaveError(e?.message || String(e));
+    } finally {
+      setSaving(false);
+    }
   }, [client, month]);
 
   const view = useMemo(() => (loaded ? buildGoalsView(loaded.report) : null), [loaded]);
@@ -244,12 +306,35 @@ export default function ClientGoals() {
               {clientView ? <EyeOff size={15} /> : <Eye size={15} />}
               {clientView ? "Internal view" : "View as client"}
             </button>
+            {!clientView && (
+              <button type="button" className="pg-btn pg-btn--ghost" onClick={() => { setSaveError(null); setEditing(true); }}
+                disabled={!client || !month || loading || notDeployed}>
+                {source ? <Pencil size={15} /> : <Plus size={15} />}
+                {source === GOAL_SOURCE_PLACEHOLDER || !source ? "Set goals" : "Edit goals"}
+              </button>
+            )}
             <button type="button" className="pg-btn pg-btn--primary" onClick={copyWip} disabled={!view}>
               {copied ? <ClipboardCheck size={15} /> : <Zap size={15} />}
               {copied ? "WIP note copied" : "Prep WIP"}
             </button>
           </div>
         </div>
+
+        {loadError && (
+          <div className="pg-banner-warn">
+            Couldn't load goals — {loadError}. This is a failed read, not an empty month:
+            nothing has been changed.{" "}
+            <button type="button" className="pg-btn pg-btn--ghost cg-retry" onClick={() => setReloadKey((k) => k + 1)}>Try again</button>
+          </div>
+        )}
+
+        {!loading && !loadError && notDeployed && (
+          <div className="pg-banner-warn">
+            The goals table isn't on this project yet — run
+            <code> supabase-migrations/20261222_client_goals.sql</code>. Until then this is the sample month
+            and nothing can be saved.
+          </div>
+        )}
 
         {source === GOAL_SOURCE_PLACEHOLDER && (
           <div className="pg-banner-warn">
@@ -274,9 +359,36 @@ export default function ClientGoals() {
           )}
         </div>
 
-        {!view && <p className="cg-empty">Pick a client to see their goals for the month.</p>}
+        {loading && <p className="cg-empty">Loading goals…</p>}
 
-        {view && (
+        {!loading && !loadError && view && source === null && view.targetCount === 0 && view.activityCount === 0 && (
+          <div className="cg-blank">
+            <h2 className="cg-blank__title">No goals set for {monthLabel(month)}</h2>
+            <p className="cg-blank__sub">
+              {client} has nothing on file for this month. Set the targets you agreed with them and the work
+              delivered against them — everything else on this page is worked out from those two lists.
+            </p>
+            <div className="cg-blank__actions">
+              <button type="button" className="pg-btn pg-btn--primary" onClick={() => { setSaveError(null); setEditing(true); }}>
+                <Plus size={15} /> Set this month's goals
+              </button>
+              {!isPlaceholderClient(client) && (
+                <button type="button" className="pg-btn pg-btn--ghost"
+                  onClick={() => {
+                    setLoaded({ report: templateFromPlaceholder(client, month, view.engagement), source: null });
+                    setSaveError(null);
+                    setEditing(true);
+                  }}>
+                  Start from the sample month
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {!loading && !view && <p className="cg-empty">Pick a client to see their goals for the month.</p>}
+
+        {view && !(source === null && view.targetCount === 0 && view.activityCount === 0) && (
           <>
             <div className="cg-hero">
               <div className="cg-card cg-card--north">
@@ -439,6 +551,21 @@ export default function ClientGoals() {
           </>
         )}
       </div>
+
+      {heldEditing && loaded && (
+        <ClientGoalsEditor
+          report={loaded.report}
+          client={client}
+          month={month}
+          isStored={source === GOAL_SOURCE_STORED}
+          exiting={editorExiting}
+          saving={saving}
+          error={saveError}
+          onSave={saveGoals}
+          onDelete={removeGoals}
+          onClose={() => { if (!saving) setEditing(false); }}
+        />
+      )}
     </div>
   );
 }

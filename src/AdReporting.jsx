@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import {
   BarChart3, Megaphone, MousePointerClick, TrendingDown, Target, Eye, EyeOff,
   Pencil, X, ExternalLink, Search, Share2, RefreshCw, Building2, CalendarDays,
@@ -49,9 +49,11 @@ function shortMonth(mk) {
 }
 
 function CardHead({ eyebrow, title, icon: Icon, actions, sub, chip }) {
-  // The design puts the icons in a NOTCH: a cut-out of the card's top-right
-  // corner filled with the page colour, with round buttons sitting in it. The
-  // heading reserves room for it rather than sharing a flex row.
+  // The icons sit in the card's top-right corner. The design cut the corner
+  // away and stood them in the gap; that was built and then taken out again --
+  // against every other card in the app the cut-out read as damage rather than
+  // as a flourish, and the hero was the one card that could carry no shadow
+  // because a shadow clips at the notch. Same placement, ordinary edges.
   return (
     <>
       {(Icon || actions) && (
@@ -75,7 +77,7 @@ function CardHead({ eyebrow, title, icon: Icon, actions, sub, chip }) {
    line, full card width, with the first and last period named underneath.
    Points are the real ROAS history; with fewer than two there is no trend to
    claim and nothing is drawn. */
-function AreaTrend({ points, labels }) {
+function AreaTrend({ points, labels, format = (v) => String(v) }) {
   // roasSparkline can carry nulls (a month with no spend); drop those and the
   // labels beside them rather than plotting a 0 that never happened.
   const kept = (points || []).map((v, i) => [v, labels?.[i]]).filter(([v]) => v !== null && v !== undefined);
@@ -104,11 +106,22 @@ function AreaTrend({ points, labels }) {
       </svg>
       {/* Dots sit in their own overlay rather than inside the stretched svg:
           preserveAspectRatio="none" squashes the viewBox horizontally, which
-          would turn every circle into an ellipse. */}
-      <div className="ar-trend__dots" aria-hidden="true">
-        {xy.map(([x, y], i) => (
-          <span key={i} className="ar-trend__dot" style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` }} />
-        ))}
+          would turn every circle into an ellipse.
+
+          Each one names its own month and value on hover, and on keyboard
+          focus too -- the axis labels only the ends, so the middle of the line
+          was unreadable without hovering something that said nothing. */}
+      <div className="ar-trend__dots">
+        {xy.map(([x, y], i) => {
+          const label = kept[i][1];
+          const text = `${format(vals[i])}${label ? ` · ${label}` : ""}`;
+          return (
+            <span key={i} className="ar-trend__dot" tabIndex={0} role="img" aria-label={text}
+              style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` }}>
+              <span className="ar-trend__tip" aria-hidden="true">{text}</span>
+            </span>
+          );
+        })}
       </div>
       {ends.length === kept.length && ends.length > 1 && (
         <div className="ar-trend__axis">{ends.map((l, i) => <span key={i}>{l}</span>)}</div>
@@ -127,23 +140,87 @@ const SPLIT_TONES = ["var(--accent)", "var(--chart-hourly)", "var(--chart-quoted
 function SplitRing({ split }) {
   const r = 38;
   const c = 2 * Math.PI * r;
-  let offset = 0;
   const top = split[0];
+  const ref = useRef(null);
+
+  // Each arc sweeps out from its own start point, all of them together, eased
+  // so the ring settles rather than stopping dead.
+  //
+  // It starts when the ring is actually ON SCREEN, not when it mounts. Shell
+  // mounts every module the user can open at sign-in and switches between them
+  // with `display`, so a mount-time animation here ran once at login, behind a
+  // hidden pane, and had finished long before anyone opened Ad Reporting --
+  // which is exactly what happened to the first version of this. An element
+  // inside `display: none` has no box and so never intersects; it starts
+  // intersecting the moment Shell shows the pane.
+  const reduced = typeof window !== "undefined"
+    && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const [grown, setGrown] = useState(reduced ? 1 : 0);
+  const key = split.map((s) => `${s.key}:${s.share}`).join("|");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    if (reduced) { setGrown(1); return undefined; }
+
+    let raf = 0;
+    const DUR = 900;
+    const run = () => {
+      const start = performance.now();
+      const tick = (now) => {
+        const t = Math.min(1, (now - start) / DUR);
+        setGrown(1 - (1 - t) ** 3);          // ease-out cubic
+        if (t < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    };
+
+    setGrown(0);
+    // No IntersectionObserver (jsdom in the tests, very old browsers): just run.
+    if (typeof IntersectionObserver === "undefined") { run(); return () => cancelAnimationFrame(raf); }
+
+    const el = ref.current;
+    if (!el) { run(); return () => cancelAnimationFrame(raf); }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { io.disconnect(); run(); }
+    }, { threshold: 0.25 });
+    io.observe(el);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); };
+  }, [key, reduced]);
+
+  let offset = 0;
+  const arcs = [];
+  const glow = [];
+  split.forEach((s, i) => {
+    const tone = SPLIT_TONES[i % SPLIT_TONES.length];
+    const full = (s.share || 0) * c;
+    const len = full * grown;
+    const dash = `${Math.max(len - 2, 0)} ${c - Math.max(len - 2, 0)}`;
+    const props = {
+      cx: 48, cy: 48, r, fill: "none", strokeWidth: 8, strokeLinecap: "butt",
+      stroke: tone, strokeDasharray: dash, strokeDashoffset: -offset, transform: "rotate(-90 48 48)",
+    };
+    glow.push(<circle key={s.key} {...props} />);
+    arcs.push(<circle key={s.key} {...props} />);
+    offset += full;
+  });
+
   return (
-    <div className="ar-ring">
+    <div className="ar-ring" ref={ref}>
       <svg viewBox="0 0 96 96" className="ar-ring__svg" aria-hidden="true">
+        <defs>
+          {/* The halo is a blurred copy of the ring itself, so it follows the
+              arcs exactly and each colour bleeds where its own arc is. The
+              first version used a CSS drop-shadow per arc over a blurred
+              radial gradient behind the ring; the gradient is a BOX, and
+              blurring it left a soft rectangle showing through the hollow
+              centre. A duplicate under an feGaussianBlur has no box to show. */}
+          <filter id="ar-ring-glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3.2" />
+          </filter>
+        </defs>
         <circle cx="48" cy="48" r={r} fill="none" strokeWidth="8" stroke="var(--border-soft)" />
-        {split.map((s, i) => {
-          const len = (s.share || 0) * c;
-          const dash = `${Math.max(len - 2, 0)} ${c - Math.max(len - 2, 0)}`;
-          const el = (
-            <circle key={s.key} cx="48" cy="48" r={r} fill="none" strokeWidth="8" strokeLinecap="butt"
-              stroke={SPLIT_TONES[i % SPLIT_TONES.length]} strokeDasharray={dash} strokeDashoffset={-offset}
-              transform="rotate(-90 48 48)" />
-          );
-          offset += len;
-          return el;
-        })}
+        <g filter="url(#ar-ring-glow)" className="ar-ring__glow">{glow}</g>
+        {arcs}
       </svg>
       <span className="ar-ring__pct">{top ? fmtPct(top.share, 0) : "n/a"}</span>
     </div>
@@ -386,7 +463,7 @@ export default function AdReporting() {
 
             {/* Row 1 — the headline: return, cost per lead, click-through. */}
             <section className="ar-bento ar-bento--hero" aria-label="Headline ad performance">
-              <div className="ar-card ar-card--hero ar-card--notched">
+              <div className="ar-card ar-card--hero">
                 <CardHead
                   eyebrow="Return on ad spend · Blended" title="Ad Performance" icon={Megaphone}
                   chip={pacing && <span className="ar-chip">{fmtPct(pacing.share, 1)} of {fmtMoney(pacing.budget, report.currency)} paced</span>}
@@ -403,7 +480,7 @@ export default function AdReporting() {
                       : <span className="ar-delta--none">No earlier month to compare against</span>}
                     {targets.roas ? <span className="ar-delta__target"> · target {fmtX(targets.roas)}</span> : null}
                   </p>
-                  <AreaTrend points={view.sparkline} labels={(view.sparklineMonths || []).map(shortMonth)} />
+                  <AreaTrend points={view.sparkline} labels={(view.sparklineMonths || []).map(shortMonth)} format={fmtX} />
                 </div>
               </div>
 
@@ -459,7 +536,12 @@ export default function AdReporting() {
                     {view.split.length === 0 && <span className="ar-delta--none">No spend recorded</span>}
                     {view.split.map((s, i) => (
                       <span className={"ar-split__row" + (i === 0 ? " ar-split__row--lead" : "")} key={s.key}>
-                        {s.label} · {fmtMoney(s.spend, report.currency)}
+                        {/* The same index the ring uses, so the swatch and its
+                            arc can never drift apart. Without it the ring is
+                            three colours and no way to tell which is which. */}
+                        <span className="ar-split__dot" aria-hidden="true"
+                          style={{ background: SPLIT_TONES[i % SPLIT_TONES.length] }} />
+                        <span className="ar-split__name">{s.label} · {fmtMoney(s.spend, report.currency)}</span>
                       </span>
                     ))}
                   </div>

@@ -56,6 +56,11 @@ const round2 = (v) => (v === null ? null : Math.round(v * 100) / 100);
 export function normalizeActivity(raw, i = 0) {
   return {
     id: str(raw?.id) || `A${i + 1}`,
+    // The ClickUp reference shown beside the task. It defaults to the id,
+    // because in the sample month the id IS the reference ("CU-415"); a row
+    // from the database passes its own `ref` (often null) and keeps its uuid
+    // id for React, so a uuid never appears where a reference belongs.
+    ref: "ref" in Object(raw) ? str(raw.ref) : str(raw?.id),
     title: str(raw?.title) || "Untitled",
     stream: str(raw?.stream),
     hours: num(raw?.hours),
@@ -340,7 +345,7 @@ export function wipNote(view) {
   for (const [i, t] of view.targets.entries()) {
     lines.push(`${i + 1}. ${t.title} - ${t.label || "not measured"} (${pct(t.pct)})`);
     const outstanding = t.linked.filter((a) => !isDelivered(a));
-    for (const a of outstanding) lines.push(`   outstanding: ${a.id} ${a.title} [${ACTIVITY_STATES[a.status]}]`);
+    for (const a of outstanding) lines.push(`   outstanding: ${a.ref ? `${a.ref} ` : ""}${a.title} [${ACTIVITY_STATES[a.status]}]`);
   }
   lines.push("");
   const u = view.utilisation;

@@ -142,7 +142,12 @@
 /* ---- spend split --------------------------------------------------------- */
 .ar-split { display: flex; align-items: center; gap: 24px; }
 .ar-ring { position: relative; width: 96px; height: 96px; flex: none; display: flex; align-items: center; justify-content: center; }
-.ar-ring__svg { width: 96px; height: 96px; }
+/* The halo is drawn inside the svg (a blurred copy of the ring, see
+   SplitRing) rather than with a CSS glow behind it: a blurred background box
+   showed as a soft rectangle through the ring's hollow centre. */
+.ar-ring__svg { width: 96px; height: 96px; position: relative; }
+.ar-ring__glow { opacity: 0.85; }
+:root[data-theme="light"] .ar-ring__glow { opacity: 0.5; }
 .ar-ring__pct {
   position: absolute; font-family: var(--m3-display); font-weight: 600; font-size: 18px; line-height: 24px;
   color: var(--m3-ink); font-variant-numeric: tabular-nums;
@@ -151,8 +156,12 @@
 .ar-split__legend { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; font-variant-numeric: tabular-nums; }
 .ar-split__row {
   font-family: var(--m3-body); font-size: 13px; line-height: 18px; color: var(--m3-ink-dim);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  display: flex; align-items: center; gap: 8px; min-width: 0;
 }
+/* Keyed to the arc it names. A square reads as a key; a circle here looked
+   like a bullet point. */
+.ar-split__dot { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+.ar-split__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ar-split__row--lead { color: var(--m3-primary); }
 
 .ar-top__stats { display: flex; gap: 24px; flex-wrap: wrap; }
@@ -278,6 +287,14 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ar-funnel__fill, .ar-card { transition: none; }
+  /* The tip still appears, it just doesn't travel; the dot doesn't grow.
+     (The ring's sweep is skipped in SplitRing itself -- a rAF loop cannot be
+     turned off from a stylesheet.) */
+  .ar-trend__dot, .ar-trend__tip { transition: none; }
+  .ar-trend__dot:hover, .ar-trend__dot:focus-visible { transform: none; }
+  .ar-trend__tip { transform: translateX(-50%); }
+  .ar-trend__dot:first-child .ar-trend__tip { transform: translateX(0); }
+  .ar-trend__dot:last-child .ar-trend__tip { transform: translateX(0); }
 }
 
 /* ---- hero detail: the pacing chip and the trend's dots ------------------- */
@@ -292,42 +309,42 @@
 .ar-trend__dot {
   position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px;
   border-radius: 9999px; background: var(--m3-primary); border: 2px solid var(--m3-mid);
+  /* The overlay ignores the pointer so it cannot sit over the card; the dots
+     themselves take it back, so only the 9px node is hoverable. */
+  pointer-events: auto; cursor: default;
 }
+.ar-trend__dot:hover, .ar-trend__dot:focus-visible { outline: none; transform: scale(1.35); }
+.ar-trend__dot { transition: transform var(--dur-pop, 0.14s) ease; }
+.ar-trend__tip {
+  position: absolute; bottom: calc(100% + 9px); left: 50%; transform: translateX(-50%) translateY(3px);
+  padding: 4px 9px; border-radius: 8px; white-space: nowrap; pointer-events: none;
+  background: var(--m3-highest); color: var(--m3-ink); border: 1px solid var(--m3-outline);
+  font-family: var(--m3-mono); font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums;
+  opacity: 0; visibility: hidden; box-shadow: var(--shadow-md);
+  transition: opacity var(--dur-pop, 0.14s) ease, transform var(--dur-pop, 0.14s) ease, visibility var(--dur-pop, 0.14s);
+  z-index: 3;
+}
+.ar-trend__dot:hover .ar-trend__tip, .ar-trend__dot:focus-visible .ar-trend__tip {
+  opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0);
+}
+/* The first and last node would push their tip past the card edge. */
+.ar-trend__dot:first-child .ar-trend__tip { left: 0; transform: translateX(0) translateY(3px); }
+.ar-trend__dot:first-child:hover .ar-trend__tip,
+.ar-trend__dot:first-child:focus-visible .ar-trend__tip { transform: translateX(0) translateY(0); }
+.ar-trend__dot:last-child .ar-trend__tip { left: auto; right: 0; transform: translateX(0) translateY(3px); }
+.ar-trend__dot:last-child:hover .ar-trend__tip,
+.ar-trend__dot:last-child:focus-visible .ar-trend__tip { transform: translateX(0) translateY(0); }
 .ar-trend__axis > span { flex: 1; text-align: center; }
 .ar-trend__axis > span:first-child { text-align: left; }
 .ar-trend__axis > span:last-child { text-align: right; }
 
-/* The notch. The design cuts the card's top-right corner away and stands the
-   round buttons in the gap. Behind our cards is the aurora, so the gap cannot
-   be painted a flat colour -- it has to be a real hole. The card is masked:
-   two rectangles keep everything but the notch, and a radial gradient rounds
-   the inner corner where they meet. Everything behind shows through it. */
-/* The mask has to go on a pseudo-element, not the card: a mask clips the
-   element's CHILDREN too, so masking the card itself cut the notch's own
-   buttons away with it. The surface is painted by ::before and masked; the
-   content sits above it, untouched. No shadow here -- it would be clipped at
-   the notch and show as a hard edge (the design has none on this card). */
-.ar-card--notched {
-  --nw: 96px; --nh: 40px; --nr: 14px;
-  background: transparent; box-shadow: none;
-}
-.ar-card--notched::before {
-  content: ""; position: absolute; inset: 0; z-index: 0;
-  background: var(--m3-mid); border-radius: var(--m3-r-lg);
-  -webkit-mask:
-    linear-gradient(#000 0 0) 0 100% / 100% calc(100% - var(--nh)) no-repeat,
-    linear-gradient(#000 0 0) 0 0 / calc(100% - var(--nw)) var(--nh) no-repeat,
-    radial-gradient(var(--nr) at 100% 100%, #0000 99%, #000) calc(100% - var(--nw) - var(--nr)) var(--nh) / var(--nr) var(--nr) no-repeat;
-  mask:
-    linear-gradient(#000 0 0) 0 100% / 100% calc(100% - var(--nh)) no-repeat,
-    linear-gradient(#000 0 0) 0 0 / calc(100% - var(--nw)) var(--nh) no-repeat,
-    radial-gradient(var(--nr) at 100% 100%, #0000 99%, #000) calc(100% - var(--nw) - var(--nr)) var(--nh) / var(--nr) var(--nr) no-repeat;
-}
-/* Flex items take a z-index without being positioned, so this must NOT set
-   position: relative -- that would override the notch's own absolute placing
-   and drop its buttons back into the flex flow. */
-.ar-card--notched > * { z-index: 1; }
-.ar-card--notched > .ar-card__notch { top: 2px; right: 8px; }
+/* The hero card had a NOTCH here: the design cuts its top-right corner away
+   and stands the round buttons in the gap, and it was built that way with a
+   real mask (the aurora shows through our cards, so it could not be a painted
+   rectangle). It has been taken out. Against every other card in the app the
+   cut corner read as damage rather than as a flourish, and it forced the one
+   card that most wants lift to carry no shadow, because a shadow is clipped at
+   the notch and shows as a hard edge. The buttons keep the same corner. */
 
 /* ---- pickers (ArSelect.jsx) --------------------------------------------- */
 .ar-controls { align-items: flex-start; }
