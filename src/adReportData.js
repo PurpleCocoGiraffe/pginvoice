@@ -76,7 +76,8 @@ export const round2 = (v) => (v === null || v === undefined ? null : Math.round(
 //     ads: [{ id, campaignId, platform, format, headline, body, url, cta, imageUrl,
 //             impressions, clicks, leads, spend, revenue, state }],
 //     notes: [{ id, title, body }],          // internal consultant notes
-//     targets: { cpa, ctr, roas },           // optional, for "vs target" lines
+//     targets: { cpa, ctr, roas, budget },   // optional; budget is the month's
+//                                            // planned spend, for the pacing chip
 //     history: [{ month, spend, revenue, leads }],  // earlier months, for deltas + sparkline
 //     source, updatedAt, updatedBy
 //   }
@@ -120,6 +121,9 @@ export function normalizeReport(raw, { client, month } = {}) {
       cpa: num(raw.targets?.cpa),
       ctr: num(raw.targets?.ctr),
       roas: num(raw.targets?.roas),
+      // The month's planned spend. Optional: with no budget there is no
+      // pacing to report, and the chip is left off rather than guessed at.
+      budget: num(raw.targets?.budget),
     },
     history: (Array.isArray(raw.history) ? raw.history : [])
       .filter((h) => h && h.month)

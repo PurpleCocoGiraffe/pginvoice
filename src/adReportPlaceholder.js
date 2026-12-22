@@ -68,7 +68,7 @@ const report = {
   currency: "AUD",
   campaigns,
   ads,
-  targets: { cpa: 65, ctr: 0.032, roas: 4 },
+  targets: { cpa: 65, ctr: 0.032, roas: 4, budget: 4000 },
   notes: [
     { id: "note-1", title: "Reallocate $250 to Brand Search",
       body: "Brand & Tours converts at $47 a lead with impression share left on the table." },

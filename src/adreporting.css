@@ -320,3 +320,111 @@
 @media (prefers-reduced-motion: reduce) {
   .ar-funnel__fill, .ar-card { transition: none; }
 }
+
+/* ---- hero detail: the pacing chip and the trend's dots ------------------- */
+.ar-card__eyebrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ar-chip {
+  padding: 3px 10px; border-radius: 9999px; background: var(--ar-high); color: var(--ar-primary);
+  font-family: var(--ar-body); font-size: 12px; line-height: 16px; font-weight: 500;
+  letter-spacing: 0.2px; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ar-trend { position: relative; }
+.ar-trend__dots { position: absolute; inset: 0 0 22px 0; pointer-events: none; }
+.ar-trend__dot {
+  position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px;
+  border-radius: 9999px; background: var(--ar-primary); border: 2px solid var(--ar-mid);
+}
+.ar-trend__axis > span { flex: 1; text-align: center; }
+.ar-trend__axis > span:first-child { text-align: left; }
+.ar-trend__axis > span:last-child { text-align: right; }
+
+/* The notch. The design cuts the card's top-right corner away and stands the
+   round buttons in the gap. Behind our cards is the aurora, so the gap cannot
+   be painted a flat colour -- it has to be a real hole. The card is masked:
+   two rectangles keep everything but the notch, and a radial gradient rounds
+   the inner corner where they meet. Everything behind shows through it. */
+/* The mask has to go on a pseudo-element, not the card: a mask clips the
+   element's CHILDREN too, so masking the card itself cut the notch's own
+   buttons away with it. The surface is painted by ::before and masked; the
+   content sits above it, untouched. No shadow here -- it would be clipped at
+   the notch and show as a hard edge (the design has none on this card). */
+.ar-card--notched {
+  --nw: 96px; --nh: 40px; --nr: 14px;
+  background: transparent; box-shadow: none;
+}
+.ar-card--notched::before {
+  content: ""; position: absolute; inset: 0; z-index: 0;
+  background: var(--ar-mid); border-radius: var(--ar-r-lg);
+  -webkit-mask:
+    linear-gradient(#000 0 0) 0 100% / 100% calc(100% - var(--nh)) no-repeat,
+    linear-gradient(#000 0 0) 0 0 / calc(100% - var(--nw)) var(--nh) no-repeat,
+    radial-gradient(var(--nr) at 100% 100%, #0000 99%, #000) calc(100% - var(--nw) - var(--nr)) var(--nh) / var(--nr) var(--nr) no-repeat;
+  mask:
+    linear-gradient(#000 0 0) 0 100% / 100% calc(100% - var(--nh)) no-repeat,
+    linear-gradient(#000 0 0) 0 0 / calc(100% - var(--nw)) var(--nh) no-repeat,
+    radial-gradient(var(--nr) at 100% 100%, #0000 99%, #000) calc(100% - var(--nw) - var(--nr)) var(--nh) / var(--nr) var(--nr) no-repeat;
+}
+/* Flex items take a z-index without being positioned, so this must NOT set
+   position: relative -- that would override the notch's own absolute placing
+   and drop its buttons back into the flex flow. */
+.ar-card--notched > * { z-index: 1; }
+.ar-card--notched > .ar-card__notch { top: 2px; right: 8px; }
+
+/* ---- pickers (ArSelect.jsx) --------------------------------------------- */
+.ar-controls { align-items: flex-start; }
+.ar-pick { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.ar-pick__label {
+  font-family: var(--ar-body); font-size: 12px; line-height: 16px; font-weight: 500;
+  letter-spacing: 0.2px; text-transform: uppercase; color: var(--ar-ink-faint);
+}
+/* Borderless, as asked: the surface is what marks it out, not an outline. */
+.ar-pick__trigger {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 200px;
+  padding: 9px 14px; border: 0; border-radius: 9999px; cursor: pointer;
+  background: var(--ar-low); color: var(--ar-ink);
+  font-family: var(--ar-body); font-size: 15px; line-height: 22px; font-weight: 500;
+  transition: background-color 120ms var(--ease);
+}
+.ar-pick__trigger:hover { background: var(--ar-high); }
+.ar-pick__trigger:focus-visible { outline: 2px solid var(--ar-primary); outline-offset: 2px; }
+.ar-pick__trigger.is-open { background: var(--ar-high); }
+.ar-pick__value { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-pick__chev { flex: none; color: var(--ar-ink-dim); transition: transform var(--dur-pop) var(--ease); }
+.ar-pick__trigger.is-open .ar-pick__chev { transform: rotate(180deg); }
+
+.ar-pick__panel {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
+  min-width: 100%; width: max-content; max-width: 340px;
+  display: flex; flex-direction: column; gap: 4px; padding: 8px;
+  background: var(--ar-mid); border: 1px solid var(--ar-outline); border-radius: var(--ar-r-md);
+  box-shadow: var(--shadow-floating);
+  animation: pg-pop-in var(--dur-pop) var(--ease);
+}
+.ar-pick__heading {
+  padding: 6px 10px 2px; font-family: var(--ar-body); font-size: 12px; line-height: 16px;
+  font-weight: 500; letter-spacing: 0.4px; text-transform: uppercase; color: var(--ar-ink-faint);
+}
+.ar-pick__search {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin: 2px 0 4px;
+  background: var(--ar-lowest); border-radius: var(--ar-r); color: var(--ar-ink-faint);
+}
+.ar-pick__input {
+  flex: 1; min-width: 0; border: 0; background: none; color: var(--ar-ink);
+  font-family: var(--ar-body); font-size: 14px; line-height: 20px; outline: none;
+}
+.ar-pick__list { display: flex; flex-direction: column; gap: 2px; max-height: 288px; overflow-y: auto; }
+.ar-pick__opt {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; padding: 10px 12px; border: 0; border-radius: var(--ar-r); cursor: pointer;
+  background: none; color: var(--ar-ink); text-align: left;
+  font-family: var(--ar-body); font-size: 15px; line-height: 22px;
+}
+.ar-pick__opt[data-active="true"] { background: var(--ar-high); }
+.ar-pick__opt.is-on { color: var(--ar-primary); background: var(--ar-high); }
+.ar-pick__none, .ar-pick__opt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ar-pick__none { padding: 10px 12px; font-size: 14px; color: var(--ar-ink-faint); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-pick__panel { animation: none; }
+  .ar-pick__chev, .ar-pick__trigger { transition: none; }
+}
