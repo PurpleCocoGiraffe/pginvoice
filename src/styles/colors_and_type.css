@@ -62,6 +62,10 @@
   /* ---- Motion --------------------------------------------------------- */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --dur:  0.4s;
+  /* Navigation movement is shorter than the general --dur: at 0.4s a highlight
+     travelling the height of the sidebar lags behind the click it answers. */
+  --dur-nav:  0.26s;
+  --dur-pane: 0.32s;
 }
 
 /* ============================================================================

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
 import { LayoutDashboard, FileText, BarChart3, TrendingUp, CalendarDays, Clock, Users, Building2, Sun, Moon, LogOut, ChevronLeft, ChevronRight, Settings, HelpCircle, Menu, X, MoreHorizontal, Handshake, Wallet } from "lucide-react";
 import Overview from "./Overview.jsx";
 import PlaceholderPage from "./PlaceholderPage.jsx";
@@ -31,6 +31,66 @@ const NAV_ICONS = {
   settings: Settings, help: HelpCircle,
 };
 const withIcon = (m) => ({ ...m, icon: NAV_ICONS[m.key] });
+
+/* A nav group whose "which item is active" highlight is ONE element that slides
+   between items, instead of each button painting its own background on click --
+   that instant repaint is what made switching modules feel like a hard jump.
+   The pill is measured off the active button (offsetTop/offsetHeight) and moved
+   with a transform, so the travel is GPU-composited and nothing re-layouts.
+   First paint is positioned WITHOUT a transition (`settled`), otherwise the pill
+   visibly flies in from the top of the sidebar on every page load; the sidebar's
+   own width animates when collapsing, and labels can wrap, so a ResizeObserver
+   re-measures rather than leaving the pill stranded at a stale offset. */
+function SidebarNav({ items, active, onGo, collapsed, style }) {
+  const ref = useRef(null);
+  const [pill, setPill] = useState(null);
+  const [settled, setSettled] = useState(false);
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return undefined;
+    const measure = () => {
+      const el = root.querySelector('[data-pg-active="true"]');
+      // Active item lives in the other nav group (or none is reachable): fade the
+      // pill out where it stands (geometry kept) rather than sliding it up to 0
+      // on its way out, which reads as a stray object flying across the nav.
+      setPill((prev) => (el
+        ? { top: el.offsetTop, height: el.offsetHeight, visible: true }
+        : (prev ? { ...prev, visible: false } : null)));
+    };
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (ro) ro.observe(root);
+    return () => { if (ro) ro.disconnect(); };
+  }, [items, active, collapsed]);
+  useEffect(() => {
+    if (!pill || settled) return undefined;
+    const id = window.requestAnimationFrame(() => setSettled(true));
+    return () => window.cancelAnimationFrame(id);
+  }, [pill, settled]);
+  return (
+    <nav className="pg-sidebar__nav" style={style} ref={ref}>
+      <span
+        aria-hidden="true"
+        className={"pg-sidebar__pill" + (settled ? " pg-sidebar__pill--settled" : "")}
+        style={pill
+          ? { transform: `translateY(${pill.top}px)`, height: pill.height, opacity: pill.visible ? 1 : 0 }
+          : { opacity: 0 }}
+      />
+      {items.map((m) => (
+        <button
+          key={m.key}
+          data-pg-active={active === m.key ? "true" : undefined}
+          className={"pg-sidebar__link" + (active === m.key ? " pg-sidebar__link--active" : "")}
+          onClick={() => onGo(m.key)}
+          title={collapsed ? m.label : undefined}
+        >
+          <m.icon size={16} />
+          <span className="pg-sidebar__hide-collapsed">{m.label}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
 
 // Centred message + actions, for every "can't show the app" state below.
 function FullScreenNotice({ children, onReload, onSignOut }) {
@@ -289,7 +349,11 @@ export default function Shell() {
   }
   // Redirect guard: access can shrink while a tab is open (refetched on focus).
   if (!reachable.includes(active)) { setActive(reachable[0]); return null; }
-  const show = (key) => ({ display: active === key ? "block" : "none" });
+  // Each module stays mounted and is shown/hidden with `display` (see the comment
+  // on <main> below). Going from display:none to block restarts a CSS animation
+  // from scratch, so .pg-pane's fade-and-rise replays on every tab switch with no
+  // JS and no keying -- the module's own state is untouched.
+  const pane = (key) => ({ className: "pg-pane", style: { display: active === key ? "block" : "none" } });
   // Per-module scope props (`scopes`, moduleScopeProps): null = everything (admin tier,
   // exactly as before). Scoped modules are keyed by mode so a role change while the tab is
   // open remounts them cleanly instead of carrying the other mode's state over.
@@ -327,33 +391,9 @@ export default function Shell() {
           </button>
         </div>
         <div className="pg-sidebar__scroll">
-          <nav className="pg-sidebar__nav">
-            {visibleModules.map((m) => (
-              <button
-                key={m.key}
-                className={"pg-sidebar__link" + (active === m.key ? " pg-sidebar__link--active" : "")}
-                onClick={() => goTo(m.key)}
-                title={collapsed ? m.label : undefined}
-              >
-                <m.icon size={16} />
-                <span className="pg-sidebar__hide-collapsed">{m.label}</span>
-              </button>
-            ))}
-          </nav>
+          <SidebarNav items={visibleModules} active={active} onGo={goTo} collapsed={collapsed} />
 
-          <nav className="pg-sidebar__nav" style={{ marginTop: "auto" }}>
-            {visibleSecondary.map((m) => (
-              <button
-                key={m.key}
-                className={"pg-sidebar__link" + (active === m.key ? " pg-sidebar__link--active" : "")}
-                onClick={() => goTo(m.key)}
-                title={collapsed ? m.label : undefined}
-              >
-                <m.icon size={16} />
-                <span className="pg-sidebar__hide-collapsed">{m.label}</span>
-              </button>
-            ))}
-          </nav>
+          <SidebarNav items={visibleSecondary} active={active} onGo={goTo} collapsed={collapsed} style={{ marginTop: "auto" }} />
 
           <div className="pg-sidebar__profile" title={collapsed ? username : undefined}>
             <div className="pg-sidebar__avatar">{username.slice(0, 1).toUpperCase()}</div>
@@ -390,9 +430,9 @@ export default function Shell() {
             state alive across tab switches. Only modules this user can open are
             mounted at all — no point fetching data for a page they can't reach,
             on top of RLS already scoping what comes back. */}
-        {canSee(access, "overview") && <div style={show("overview")}><Overview key={modeKey(scopes.overview)} scope={scopes.overview} /></div>}
+        {canSee(access, "overview") && <div {...pane("overview")}><Overview key={modeKey(scopes.overview)} scope={scopes.overview} /></div>}
         {canSee(access, "invoicing") && (
-          <div style={show("invoicing")}>
+          <div {...pane("invoicing")}>
             <PGReconciliation
               key={modeKey(scopes.invoicing)}
               scope={scopes.invoicing}
@@ -401,25 +441,25 @@ export default function Shell() {
             />
           </div>
         )}
-        {canSee(access, "capacity") && <div style={show("capacity")}><CapacityDashboard onNavigateTeam={() => setActive("team")} /></div>}
-        {canSee(access, "team") && <div style={show("team")}><TeamDashboard /></div>}
-        {canSee(access, "timesheet") && <div style={show("timesheet")}><TimesheetSummary key={modeKey(scopes.timesheet)} own={scopes.timesheet} /></div>}
+        {canSee(access, "capacity") && <div {...pane("capacity")}><CapacityDashboard onNavigateTeam={() => setActive("team")} /></div>}
+        {canSee(access, "team") && <div {...pane("team")}><TeamDashboard /></div>}
+        {canSee(access, "timesheet") && <div {...pane("timesheet")}><TimesheetSummary key={modeKey(scopes.timesheet)} own={scopes.timesheet} /></div>}
         {canSee(access, "bdm") && (
-          <div style={show("bdm")}>
+          <div {...pane("bdm")}>
             <PlaceholderPage title="BDM." subtitle="Business development tracking isn't built yet." icon={Handshake} empty="BDM module coming soon." />
           </div>
         )}
-        {canSee(access, "performance") && <div style={show("performance")}><PerformanceScorecard /></div>}
-        {canSee(access, "accruals") && <div style={show("accruals")}><ClientAccruals canWrite={access.isAdminTier} /></div>}
-        {canSee(access, "clients") && <div style={show("clients")}><Clients canWrite={access.isAdminTier} costCentres={costCentres} /></div>}
-        {canSee(access, "wages") && <div style={show("wages")}>
+        {canSee(access, "performance") && <div {...pane("performance")}><PerformanceScorecard /></div>}
+        {canSee(access, "accruals") && <div {...pane("accruals")}><ClientAccruals canWrite={access.isAdminTier} /></div>}
+        {canSee(access, "clients") && <div {...pane("clients")}><Clients canWrite={access.isAdminTier} costCentres={costCentres} /></div>}
+        {canSee(access, "wages") && <div {...pane("wages")}>
           {scopes.wages ? <WagesSelf personId={scopes.wages.personId} /> : <WagesReview />}
         </div>}
         {reachable.includes("settings") && (
-          <div style={show("settings")}><SettingsPage tabs={settingsTabs} ownRole={profile.role} ownUserId={profile.userId} /></div>
+          <div {...pane("settings")}><SettingsPage tabs={settingsTabs} ownRole={profile.role} ownUserId={profile.userId} /></div>
         )}
         {reachable.includes("help") && (
-          <div style={show("help")}>
+          <div {...pane("help")}>
             <PlaceholderPage title="Help." subtitle="Documentation and support aren't built yet." icon={HelpCircle} empty="Help module coming soon." />
           </div>
         )}

@@ -239,6 +239,12 @@ button { font: inherit; }
    which is what actually broke Capacity Planning again after being "fixed" --
    the real bug was here, not in that page specifically. */
 .pg-shell__main { flex: 1; min-width: 0; height: 100vh; overflow-y: auto; overflow-x: hidden; }
+/* Module panes: display:none -> block restarts this animation, so each tab switch
+   fades the incoming module up a few pixels instead of snapping it in. The
+   transform resolves to `none` at the end of the animation, so no lasting
+   containing block is created for position:fixed children (open drawers). */
+@keyframes pg-pane-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.pg-pane { animation: pg-pane-in var(--dur-pane) var(--ease); }
 /* Floating panel — same inset, radius and shadow in both themes, so the nav's
    size/shape never shifts when the theme toggle is used; only the colors (via
    --bg-card / --border-subtle / --shadow-floating) follow the theme. */
@@ -263,22 +269,40 @@ button { font: inherit; }
   font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.12em;
   text-transform: uppercase; color: var(--fg-secondary);
 }
-.pg-sidebar__nav { display: flex; flex-direction: column; gap: 2px; }
+.pg-sidebar__nav { display: flex; flex-direction: column; gap: 2px; position: relative; }
 .pg-sidebar__nav + .pg-sidebar__nav { padding-top: 12px; border-top: 1px solid var(--border-subtle); }
 .pg-sidebar__link {
-  display: flex; align-items: center; gap: 10px; text-align: left; position: relative;
+  display: flex; align-items: center; gap: 10px; text-align: left; position: relative; z-index: 1;
   background: transparent; border: 0; border-radius: var(--app-radius-sm);
   padding: 9px 10px 9px 14px; font-family: var(--font-body); font-size: 13px; font-weight: 500;
   color: var(--fg-secondary); cursor: pointer;
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease), transform 0.12s var(--ease);
 }
-.pg-sidebar__link svg { flex: none; opacity: 0.8; }
+.pg-sidebar__link svg { flex: none; opacity: 0.8; transition: opacity var(--dur) var(--ease); }
 .pg-sidebar__link:hover { color: var(--fg-primary); background: var(--bg-elevated); }
-.pg-sidebar__link--active { background: var(--accent-soft); color: var(--accent); }
+/* Nothing of the active item's own paints a background any more -- the pill below
+   is the highlight, and a hover background on the active row would cover it. */
+.pg-sidebar__link--active, .pg-sidebar__link--active:hover { background: transparent; color: var(--accent); }
 .pg-sidebar__link--active svg { opacity: 1; }
-.pg-sidebar__link--active::before {
+/* Press feedback: the click itself should read as a press, not a state flip. */
+.pg-sidebar__link:active { transform: scale(0.98); }
+
+/* The single travelling highlight (one per nav group, positioned by SidebarNav in
+   Shell.jsx). Sits behind the buttons and moves by transform only, so switching
+   modules reads as the highlight sliding to the new row rather than blinking onto
+   it. Height is set inline too, because rows differ once a label wraps.
+   --settled is added one frame after the first measurement: without it the pill
+   animates in from offset 0 on every load. */
+.pg-sidebar__pill {
+  position: absolute; left: 0; right: 0; top: 0; z-index: 0; pointer-events: none;
+  border-radius: var(--app-radius-sm); background: var(--accent-soft);
+}
+.pg-sidebar__pill::before {
   content: ""; position: absolute; left: 2px; top: 6px; bottom: 6px; width: 3px;
   border-radius: var(--app-radius-pill); background: var(--accent-bg);
+}
+.pg-sidebar__pill--settled {
+  transition: transform var(--dur-nav) var(--ease), height var(--dur-nav) var(--ease), opacity 0.18s var(--ease);
 }
 
 /* ---- sidebar: collapsed state, profile card, icon-only footer row --------
@@ -403,6 +427,11 @@ button { font: inherit; }
   transition: color var(--dur) var(--ease);
 }
 .pg-bottom-nav__link--active { color: var(--accent); }
+/* Same idea as the sidebar pill, in the space a phone tab bar allows: the active
+   tab's icon lifts instead of only recolouring, so the change is a movement. */
+.pg-bottom-nav__link svg { transition: transform var(--dur-nav) var(--ease); }
+.pg-bottom-nav__link--active svg { transform: translateY(-2px); }
+.pg-bottom-nav__link:active svg { transform: scale(0.92); }
 
 /* ---- header -------------------------------------------------------------- */
 .pg-app-header { display: flex; align-items: flex-end; gap: 20px; padding-bottom: 24px; border-bottom: 1px solid var(--border-soft); }
@@ -1468,3 +1497,13 @@ span.pg-team-name { cursor: default; }
 .pg-pick-chip { display: inline-flex; align-items: center; gap: 2px; font-family: var(--font-body); font-size: 12px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .pg-pick-chip button { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
 .pg-pick-chip button:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
+
+/* ---- reduced motion -------------------------------------------------------
+   Everything above is decoration on top of state that is already correct without
+   it: for anyone who asks the OS for less movement, the pill jumps, the pane
+   appears, and nothing animates. */
+@media (prefers-reduced-motion: reduce) {
+  .pg-sidebar__pill--settled { transition: opacity 0.01ms linear; }
+  .pg-pane { animation: none; }
+  .pg-sidebar__link:active, .pg-bottom-nav__link:active svg, .pg-bottom-nav__link--active svg { transform: none; }
+}
