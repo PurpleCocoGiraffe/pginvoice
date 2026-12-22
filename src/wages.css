@@ -399,6 +399,12 @@ td.wr-k--ok, td.wr-k--warn, td.wr-k--over { font-weight: 700; }
 /* ---- drawer + modal -------------------------------------------------------------- */
 .wr-drawer-backdrop { position: fixed; inset: 0; z-index: 60; background: var(--overlay-scrim); animation: wr-fade 0.2s var(--ease); }
 @keyframes wr-fade { from { opacity: 0; } to { opacity: 1; } }
+/* Closing halves of the pairs above -- added while useExitTransition holds the
+   unmount back, so a drawer/dialog leaves instead of blinking out. Keyframes are
+   shared from app.css (pg-slide-out / pg-scrim-out / pg-dialog-*). */
+.wr-drawer-backdrop--closing { animation: pg-scrim-out var(--dur-exit) var(--ease) forwards; }
+.wr-drawer--closing { animation: pg-slide-out var(--dur-exit) var(--ease) forwards; pointer-events: none; }
+.wr-modal--closing { animation: pg-modal-out var(--dur-exit) var(--ease) forwards; pointer-events: none; }
 .wr-drawer {
   position: fixed; z-index: 61; top: 12px; right: 12px; bottom: 12px; width: 640px; max-width: calc(100vw - 24px);
   background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--app-radius); box-shadow: var(--shadow-floating);
@@ -442,6 +448,7 @@ td.wr-k--ok, td.wr-k--warn, td.wr-k--over { font-weight: 700; }
   width: 760px; max-width: calc(100vw - 24px); max-height: calc(100vh - 40px); overflow-y: auto;
   background: var(--bg-card); border-radius: var(--app-radius); box-shadow: var(--shadow-floating);
   padding: 18px 22px; display: flex; flex-direction: column; gap: 12px;
+  animation: pg-modal-in var(--dur-pane) var(--ease);
 }
 :root[data-theme="dark"] .wr-modal { border: 1px solid var(--border-soft); }
 .wr-modal--small { width: 520px; }
@@ -491,6 +498,9 @@ td.wr-k--ok, td.wr-k--warn, td.wr-k--over { font-weight: 700; }
 @media (max-width: 760px) {
   .wr-drawer { inset: 0; width: auto; max-width: none; border-radius: 0; padding: 10px 14px 90px; }
   .wr-modal { top: 0; left: 0; transform: none; width: 100vw; max-width: none; height: 100vh; max-height: none; border-radius: 0; }
+  /* Full-screen here, so no centring translate to preserve: plain rise/fade. */
+  .wr-modal { animation: pg-dialog-in var(--dur-pane) var(--ease); }
+  .wr-modal--closing { animation: pg-dialog-out var(--dur-exit) var(--ease) forwards; }
   .wr-grid { grid-template-columns: 1fr; }
   .wr-basis { grid-template-columns: 1fr; }
   .wr-week { grid-template-columns: repeat(4, 1fr); }
@@ -504,3 +514,8 @@ td.wr-k--ok, td.wr-k--warn, td.wr-k--over { font-weight: 700; }
 .wr-conflicts { display: grid; gap: 10px; min-width: 0; }
 .wr-conflict { border: 1px solid var(--border-subtle); border-radius: var(--app-radius-sm); padding: 8px 10px; margin: 0; display: grid; gap: 4px; background: var(--bg-card); }
 .wr-conflict legend { padding: 0 4px; font-weight: 600; color: var(--fg-primary); }
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-drawer, .wr-drawer--closing, .wr-drawer-backdrop, .wr-drawer-backdrop--closing,
+  .wr-modal, .wr-modal--closing, .wr-popover { animation: none; }
+}

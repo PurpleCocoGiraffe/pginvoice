@@ -13,7 +13,7 @@ import { parseBulkUsers } from "./bulkUsers.js";
 // (which turns the new emails into "Already has an account") doesn't rewrite the results.
 const errText = (e) => e?.message || String(e);
 
-export default function BulkAddDrawer({ ownRole, users, moduleScopes, clickupNames, roster, onClose, onChanged }) {
+export default function BulkAddDrawer({ ownRole, users, moduleScopes, clickupNames, roster, onClose, onChanged, exiting }) {
   const [text, setText] = useState("");
   const [role, setRole] = useState("consultant");
   const [password, setPassword] = useState("");
@@ -63,8 +63,8 @@ export default function BulkAddDrawer({ ownRole, users, moduleScopes, clickupNam
 
   return (
     <>
-      <div className="wr-drawer-backdrop" onClick={() => { if (!busy) onClose(); }} aria-hidden="true" />
-      <aside ref={dialogRef} tabIndex={-1} className="wr-drawer pg-team-drawer" role="dialog" aria-modal="true" aria-labelledby={ids.title}>
+      <div className={"wr-drawer-backdrop" + (exiting ? " wr-drawer-backdrop--closing" : "")} onClick={() => { if (!busy) onClose(); }} aria-hidden="true" />
+      <aside ref={dialogRef} tabIndex={-1} className={"wr-drawer pg-team-drawer" + (exiting ? " wr-drawer--closing" : "")} role="dialog" aria-modal="true" aria-labelledby={ids.title}>
         <div className="wr-drawer__title">
           <div style={{ minWidth: 0, flex: 1 }}>
             <h2 className="wr-drawer__name" id={ids.title}>Bulk add team members</h2>

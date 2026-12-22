@@ -36,7 +36,7 @@ const newDraft = () => ({ email: "", password: "", role: "consultant", clickupUs
 // Save runs whichever of the two changed. Add: one create call carries everything.
 // Access fields (roster person, module access) only show once `list` returned the grantable
 // modules (hasAccessConfig) -- an older manage-users would silently drop them.
-export default function UserDrawer({ user, ownRole, presets, moduleScopes, allClients, clickupNames, roster, rosterError, wagePeople, wageError, linkedTo, startWithReset = false, onClose, onChanged, onRemoved }) {
+export default function UserDrawer({ user, ownRole, presets, moduleScopes, allClients, clickupNames, roster, rosterError, wagePeople, wageError, linkedTo, startWithReset = false, onClose, onChanged, onRemoved, exiting }) {
   const isNew = !user;
   const manualClients = (user?.clientDetails || []).filter((cd) => cd.source === "manual").map((cd) => cd.client);
   const derived = (user?.clientDetails || []).filter((cd) => cd.source !== "manual");
@@ -179,8 +179,8 @@ export default function UserDrawer({ user, ownRole, presets, moduleScopes, allCl
 
   return (
     <>
-      <div className="wr-drawer-backdrop" onClick={() => { if (!busy) onClose(); }} aria-hidden="true" />
-      <aside ref={dialogRef} tabIndex={-1} className="wr-drawer pg-team-drawer" role="dialog" aria-modal="true" aria-labelledby={ids.title}>
+      <div className={"wr-drawer-backdrop" + (exiting ? " wr-drawer-backdrop--closing" : "")} onClick={() => { if (!busy) onClose(); }} aria-hidden="true" />
+      <aside ref={dialogRef} tabIndex={-1} className={"wr-drawer pg-team-drawer" + (exiting ? " wr-drawer--closing" : "")} role="dialog" aria-modal="true" aria-labelledby={ids.title}>
         <div className="wr-drawer__title">
           {!isNew && <ClientAvatar name={name} size={40} />}
           <div style={{ minWidth: 0, flex: 1 }}>

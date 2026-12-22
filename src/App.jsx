@@ -22,6 +22,7 @@ import { fmt, esc, filenameSafe, timeAgo, isPackageLikeType } from "./format.js"
 import { ExportItem } from "./ExportItem.jsx";
 import { ClientRow } from "./ClientRow.jsx";
 import { ClientDrawer } from "./ClientDrawer.jsx";
+import { useExitTransition } from "./exitTransition.js";
 import {
   parseTimeTextToMinutes, msToMinutes, parseHeaderToMonth, monthLabel, monthKey, prevMonthKeyStr,
   parseAccruedWorkbook, findHeader, SKIP_FOLDERS, parseStartTextMonth, dateKeyStr, parseClickupCsv,
@@ -800,6 +801,10 @@ export default function PGReconciliation({ onNavigateClients, scope = null, dire
     return map;
   }, [visible, siblingsByPrimaryName, costCentreSubProjectsByParentName, consultantFilter]);
   const drawerClient = drawerClientName ? allDisplayable.get(drawerClientName) : null;
+  // Keeps the drawer in the DOM for its slide-out after it's closed (exitTransition.js).
+  // Only the drawer itself and the list's dim use the held value -- everything the list
+  // computes stays on the live drawerClient, so closing takes effect immediately.
+  const [shownDrawerClient, drawerExiting] = useExitTransition(drawerClient);
 
   // The set of ClickUp folder names the KPI row/sparkline currently represent -- a
   // single client (plus its sub-project siblings) while its drawer is open, so the
@@ -1095,7 +1100,7 @@ export default function PGReconciliation({ onNavigateClients, scope = null, dire
   const ready = clickup && accrued;
 
   return (
-    <div className={"pg-app pg-app--invoicing" + (drawerClient ? " pg-app--drawer-open" : "")}>
+    <div className={"pg-app pg-app--invoicing" + (shownDrawerClient ? " pg-app--drawer-open" : "") + (drawerExiting ? " pg-app--drawer-closing" : "")}>
       <div className={"pg-container" + (drawerClient ? " pg-container--dimmed" : "")}>
         {/* header + command row combined — title on the left, search centered in
             the remaining space, actions pinned right, all on the same top line. */}
@@ -1445,9 +1450,10 @@ export default function PGReconciliation({ onNavigateClients, scope = null, dire
         )}
       </div>
 
-      {drawerClient && (
+      {shownDrawerClient && (
         <ClientDrawer
-          client={drawerClient}
+          client={shownDrawerClient}
+          exiting={drawerExiting}
           invoiceMonth={invoiceMonth}
           priorMonthPretty={priorMonthPretty}
           monthProgress={monthProgress}
@@ -1458,13 +1464,13 @@ export default function PGReconciliation({ onNavigateClients, scope = null, dire
           syncMeta={syncMeta}
           capPeople={capPeople}
           onClose={() => setDrawerClientName(null)}
-          onSetMatch={scoped ? null : (v) => setManualMatch(drawerClient.name, v)}
-          onCopy={() => copySummary(drawerClient)}
-          onPdf={() => downloadPdf(drawerClient)}
-          onExportSummary={hasGroup(drawerClient) ? () => exportGroupSummary(drawerClient) : undefined}
-          onPdfLineItem={(lineItem) => downloadLineItemPdf(drawerClient, lineItem)}
+          onSetMatch={scoped ? null : (v) => setManualMatch(shownDrawerClient.name, v)}
+          onCopy={() => copySummary(shownDrawerClient)}
+          onPdf={() => downloadPdf(shownDrawerClient)}
+          onExportSummary={hasGroup(shownDrawerClient) ? () => exportGroupSummary(shownDrawerClient) : undefined}
+          onPdfLineItem={(lineItem) => downloadLineItemPdf(shownDrawerClient, lineItem)}
           onViewProfile={onNavigateClients}
-          copied={copied === drawerClient.name}
+          copied={copied === shownDrawerClient.name}
         />
       )}
     </div>

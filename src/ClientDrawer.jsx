@@ -36,7 +36,7 @@ function TaskUsersCell({ userMinutesMap, taskUrl }) {
 // Full client detail — right-side drawer, opened by clicking a row. Reuses exactly
 // the same computed fields ClientRow reads from (client.*), just laid out for
 // a deeper single-client view: reconciliation bar, consultant contributions, tasks.
-export function ClientDrawer({ client: c, invoiceMonth, priorMonthPretty, monthProgress, hasUser, consultantFilter, accruedNames, usedAccruedNames, syncMeta, capPeople, onClose, onSetMatch, onCopy, onPdf, onExportSummary, onPdfLineItem, onViewProfile, copied }) {
+export function ClientDrawer({ client: c, invoiceMonth, priorMonthPretty, monthProgress, hasUser, consultantFilter, accruedNames, usedAccruedNames, syncMeta, capPeople, onClose, onSetMatch, onCopy, onPdf, onExportSummary, onPdfLineItem, onViewProfile, copied, exiting }) {
   const isPackage = isPackageLikeType(c.type);
   // Quoted and MAP are both one fixed hour budget for the whole engagement (a MAP is quoted
   // at e.g. 80 h in total) -- same figures, MAP wording.
@@ -121,7 +121,7 @@ export function ClientDrawer({ client: c, invoiceMonth, priorMonthPretty, monthP
 
   return (
     <>
-      <aside className="pg-drawer pg-drawer--push" role="dialog" aria-label={`${c.displayName} detail`}>
+      <aside className={"pg-drawer pg-drawer--push" + (exiting ? " pg-drawer--closing" : "")} role="dialog" aria-label={`${c.displayName} detail`}>
         <div className="pg-drawer__header">
           <button className="pg-drawer__icon-btn" onClick={onClose} aria-label="Back" title="Back">
             <ArrowLeft size={16} />

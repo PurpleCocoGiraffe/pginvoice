@@ -10,6 +10,7 @@ import { accessSummary } from "./permissions.js";
 import { useDismissable } from "./useDismissable.js";
 import { ClientAvatar } from "./avatar.jsx";
 import UserDrawer, { displayNameFor } from "./UserDrawer.jsx";
+import { useExitTransition } from "./exitTransition.js";
 import BulkAddDrawer from "./BulkAddDrawer.jsx";
 
 const errText = (e) => e?.message || String(e);
@@ -126,6 +127,9 @@ export default function Users({ ownRole, ownUserId }) {
     }
   }
   const openUser = drawer?.id ? users?.find((u) => u.id === drawer.id) || null : null;
+  // Both drawers stay mounted for their slide-out after close (exitTransition.js).
+  const [shownDrawer, drawerExiting] = useExitTransition(drawer);
+  const [shownBulk, bulkExiting] = useExitTransition(bulkOpen);
 
   return (
     <div className="pg-team">
@@ -240,13 +244,14 @@ export default function Users({ ownRole, ownUserId }) {
         )}
       </div>
 
-      {bulkOpen && (
-        <BulkAddDrawer ownRole={ownRole} users={users} moduleScopes={moduleScopes} clickupNames={clickupNames} roster={roster}
+      {shownBulk && (
+        <BulkAddDrawer exiting={bulkExiting} ownRole={ownRole} users={users} moduleScopes={moduleScopes} clickupNames={clickupNames} roster={roster}
           onClose={() => setBulkOpen(false)} onChanged={onChanged} />
       )}
-      {drawer && (drawer.id === null || openUser) && (
+      {shownDrawer && (shownDrawer.id === null || openUser) && (
         <UserDrawer
-          key={drawer.id ?? "new"}
+          key={shownDrawer.id ?? "new"}
+          exiting={drawerExiting}
           user={openUser}
           startWithReset={!!drawer.reset}
           ownRole={ownRole}
