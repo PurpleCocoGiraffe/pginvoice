@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import {
   BarChart3, Megaphone, MousePointerClick, TrendingDown, Target, Eye, EyeOff,
   Pencil, X, ExternalLink, Search, Share2, RefreshCw, Building2, CalendarDays,
@@ -141,58 +141,85 @@ function SplitRing({ split }) {
   const r = 38;
   const c = 2 * Math.PI * r;
   const top = split[0];
+  const ref = useRef(null);
 
-  // Each arc sweeps out from its own start point on first paint, so the ring
-  // draws itself rather than appearing fully formed. One rAF loop drives every
-  // arc at once (they grow together, each from its own end), eased so it
-  // settles rather than stopping dead. Under prefers-reduced-motion it is
-  // simply drawn complete -- the figures are the point, the sweep is not.
-  const [grown, setGrown] = useState(() => (
-    typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 1 : 0
-  ));
+  // Each arc sweeps out from its own start point, all of them together, eased
+  // so the ring settles rather than stopping dead.
+  //
+  // It starts when the ring is actually ON SCREEN, not when it mounts. Shell
+  // mounts every module the user can open at sign-in and switches between them
+  // with `display`, so a mount-time animation here ran once at login, behind a
+  // hidden pane, and had finished long before anyone opened Ad Reporting --
+  // which is exactly what happened to the first version of this. An element
+  // inside `display: none` has no box and so never intersects; it starts
+  // intersecting the moment Shell shows the pane.
+  const reduced = typeof window !== "undefined"
+    && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const [grown, setGrown] = useState(reduced ? 1 : 0);
   const key = split.map((s) => `${s.key}:${s.share}`).join("|");
+
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setGrown(1); return undefined; }
+    if (reduced) { setGrown(1); return undefined; }
+
     let raf = 0;
-    const start = performance.now();
     const DUR = 900;
-    const tick = (now) => {
-      const t = Math.min(1, (now - start) / DUR);
-      setGrown(1 - (1 - t) ** 3);           // ease-out cubic
-      if (t < 1) raf = requestAnimationFrame(tick);
+    const run = () => {
+      const start = performance.now();
+      const tick = (now) => {
+        const t = Math.min(1, (now - start) / DUR);
+        setGrown(1 - (1 - t) ** 3);          // ease-out cubic
+        if (t < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
     };
+
     setGrown(0);
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [key]);
+    // No IntersectionObserver (jsdom in the tests, very old browsers): just run.
+    if (typeof IntersectionObserver === "undefined") { run(); return () => cancelAnimationFrame(raf); }
+
+    const el = ref.current;
+    if (!el) { run(); return () => cancelAnimationFrame(raf); }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { io.disconnect(); run(); }
+    }, { threshold: 0.25 });
+    io.observe(el);
+    return () => { io.disconnect(); cancelAnimationFrame(raf); };
+  }, [key, reduced]);
 
   let offset = 0;
-  const arcs = split.map((s, i) => {
+  const arcs = [];
+  const glow = [];
+  split.forEach((s, i) => {
     const tone = SPLIT_TONES[i % SPLIT_TONES.length];
     const full = (s.share || 0) * c;
     const len = full * grown;
     const dash = `${Math.max(len - 2, 0)} ${c - Math.max(len - 2, 0)}`;
-    const el = (
-      <circle key={s.key} cx="48" cy="48" r={r} fill="none" strokeWidth="8" strokeLinecap="butt"
-        stroke={tone} strokeDasharray={dash} strokeDashoffset={-offset}
-        transform="rotate(-90 48 48)"
-        /* A halo in each arc's own colour. The design carries its depth in
-           surface levels alone, but a flat ring on a dark card read as dull;
-           this lifts it without putting a shadow on the card itself.
-           color-mix, not a hex alpha suffix: every SPLIT_TONES entry is a
-           var(--...), and "var(--accent)80" is not a colour -- it parses as
-           nothing and the halo silently does not render. */
-        style={{ filter: `drop-shadow(0 0 7px color-mix(in srgb, ${tone} 62%, transparent))` }} />
-    );
+    const props = {
+      cx: 48, cy: 48, r, fill: "none", strokeWidth: 8, strokeLinecap: "butt",
+      stroke: tone, strokeDasharray: dash, strokeDashoffset: -offset, transform: "rotate(-90 48 48)",
+    };
+    glow.push(<circle key={s.key} {...props} />);
+    arcs.push(<circle key={s.key} {...props} />);
     offset += full;
-    return el;
   });
 
   return (
-    <div className="ar-ring">
+    <div className="ar-ring" ref={ref}>
       <svg viewBox="0 0 96 96" className="ar-ring__svg" aria-hidden="true">
+        <defs>
+          {/* The halo is a blurred copy of the ring itself, so it follows the
+              arcs exactly and each colour bleeds where its own arc is. The
+              first version used a CSS drop-shadow per arc over a blurred
+              radial gradient behind the ring; the gradient is a BOX, and
+              blurring it left a soft rectangle showing through the hollow
+              centre. A duplicate under an feGaussianBlur has no box to show. */}
+          <filter id="ar-ring-glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="3.2" />
+          </filter>
+        </defs>
         <circle cx="48" cy="48" r={r} fill="none" strokeWidth="8" stroke="var(--border-soft)" />
+        <g filter="url(#ar-ring-glow)" className="ar-ring__glow">{glow}</g>
         {arcs}
       </svg>
       <span className="ar-ring__pct">{top ? fmtPct(top.share, 0) : "n/a"}</span>
