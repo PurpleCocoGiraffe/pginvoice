@@ -29,13 +29,16 @@ export const NAV_MODULES = [
   // so admin tier only for now (a non-admin resolves to "none"). Granting it to a
   // consultant for their own clients is a migration, then manage-users, then here.
   { key: "goals", label: "Client Goals" },
+  // Website Analytics. Same position again: not in pginvoice_module_scopes yet,
+  // so admin tier only for now (a non-admin resolves to "none").
+  { key: "webanalytics", label: "Website Analytics" },
 ];
 // Mobile bottom tab bar (plus "More"): short labels so five tabs fit a phone-width bar.
 // BOTTOM_NAV_MODULES is the preferred set; spare slots fill from the user's other visible
 // modules in NAV_MODULES order, using BOTTOM_NAV_SHORT_LABELS.
 export const BOTTOM_NAV_SIZE = 4;
 export const BOTTOM_NAV_SHORT_LABELS = {
-  clients: "Clients", timesheet: "Timesheet", accruals: "Accruals Mgmt", performance: "Reporting", wages: "Billability", bdm: "BDM", adreporting: "Ads", goals: "Goals",
+  clients: "Clients", timesheet: "Timesheet", accruals: "Accruals Mgmt", performance: "Reporting", wages: "Billability", bdm: "BDM", adreporting: "Ads", goals: "Goals", webanalytics: "Web",
 };
 export const BOTTOM_NAV_MODULES = [
   { key: "overview", label: "Overview" },
@@ -51,7 +54,7 @@ export const BOTTOM_NAV_MODULES = [
 // consultant who is granted one of them later gets a group of one rather than a parent
 // row that opens onto nothing.
 export const NAV_GROUPS = [
-  { key: "clientreporting", label: "Client Reporting", children: ["adreporting", "goals"] },
+  { key: "clientreporting", label: "Client Reporting", children: ["adreporting", "goals", "webanalytics"] },
 ];
 
 // Fold NAV_GROUPS' children into their parent, in place of the first one that is visible,

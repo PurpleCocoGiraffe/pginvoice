@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
-import { LayoutDashboard, FileText, BarChart3, TrendingUp, CalendarDays, Clock, Users, Building2, Sun, Moon, LogOut, ChevronLeft, ChevronRight, Settings, HelpCircle, Menu, X, MoreHorizontal, Handshake, Wallet, Megaphone, Goal, ChevronDown, PieChart } from "lucide-react";
+import { LayoutDashboard, FileText, BarChart3, TrendingUp, CalendarDays, Clock, Users, Building2, Sun, Moon, LogOut, ChevronLeft, ChevronRight, Settings, HelpCircle, Menu, X, MoreHorizontal, Handshake, Wallet, Megaphone, Goal, ChevronDown, PieChart, LineChart } from "lucide-react";
 import Overview from "./Overview.jsx";
 import PlaceholderPage from "./PlaceholderPage.jsx";
 import LoginScreen from "./LoginScreen.jsx";
@@ -10,6 +10,7 @@ import PerformanceScorecard from "./PerformanceScorecard.jsx";
 import TimesheetSummary from "./TimesheetSummary.jsx";
 import AdReporting from "./AdReporting.jsx";
 import ClientGoals from "./ClientGoals.jsx";
+import WebAnalytics from "./WebAnalytics.jsx";
 import ClientAccruals from "./ClientAccruals.jsx";
 import Clients from "./Clients.jsx";
 import TeamDashboard from "./TeamDashboard.jsx";
@@ -32,7 +33,7 @@ import { useExitTransition, prefersReducedMotion } from "./exitTransition.js";
 // this only adds the icons. Order/labels live there and are pinned by permissions.test.js.
 const NAV_ICONS = {
   overview: LayoutDashboard, invoicing: FileText, capacity: BarChart3, team: Users, clients: Building2,
-  timesheet: CalendarDays, accruals: Clock, performance: TrendingUp, wages: Wallet, bdm: Handshake, adreporting: Megaphone, goals: Goal,
+  timesheet: CalendarDays, accruals: Clock, performance: TrendingUp, wages: Wallet, bdm: Handshake, adreporting: Megaphone, goals: Goal, webanalytics: LineChart,
   settings: Settings, help: HelpCircle,
   // Not a page: the parent row of a sidebar group (permissions.js NAV_GROUPS).
   clientreporting: PieChart,
@@ -502,6 +503,7 @@ export default function Shell() {
         {canSee(access, "performance") && <div {...pane("performance")}><PerformanceScorecard /></div>}
         {canSee(access, "adreporting") && <div {...pane("adreporting")}><AdReporting /></div>}
         {canSee(access, "goals") && <div {...pane("goals")}><ClientGoals /></div>}
+        {canSee(access, "webanalytics") && <div {...pane("webanalytics")}><WebAnalytics /></div>}
         {canSee(access, "accruals") && <div {...pane("accruals")}><ClientAccruals canWrite={access.isAdminTier} /></div>}
         {canSee(access, "clients") && <div {...pane("clients")}><Clients canWrite={access.isAdminTier} costCentres={costCentres} /></div>}
         {canSee(access, "wages") && <div {...pane("wages")}>

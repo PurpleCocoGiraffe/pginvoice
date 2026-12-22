@@ -1,0 +1,359 @@
+/* Website Analytics — prefix `wa-`.
+ *
+ * Material 3 tokens from m3.css (the module root carries `pg-m3`), the same
+ * system Ad Reporting and Client Goals use, so the three reporting modules are
+ * one family rather than three transplants. Depth comes from the five surface
+ * levels, not from a border: cards are borderless app-wide here and lift with
+ * --shadow-sm / --shadow-md instead.
+ *
+ * Type, from the design: Space Grotesk 600 (--m3-display) ONLY for the big
+ * figures; card titles are Geist 15/22 600 in Title Case; eyebrows are
+ * sentence-case Geist 13/18 400, never an uppercase mono kicker; Space Mono
+ * (--m3-mono) for machine text; tabular-nums on every figure so columns line
+ * up. A headline figure stays --m3-ink and the colour lives in the small line
+ * under it -- colouring the big number makes the card shout.
+ *
+ * .wa-root paints no background, so the app-wide aurora shows through here as
+ * it does everywhere else.
+ */
+
+.wa-root {
+  font-family: var(--m3-body);
+  color: var(--m3-ink);
+}
+.wa-root .pg-app-header__title {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  font-family: var(--m3-display); font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -0.25px;
+}
+.wa-root .pg-eyebrow { font-family: var(--m3-body); font-weight: 500; letter-spacing: 0.2px; color: var(--m3-primary); }
+.wa-root .pg-app-header__sub { font-family: var(--m3-body); color: var(--m3-ink-dim); }
+.wa-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+
+/* ---- chips --------------------------------------------------------------- */
+.wa-chip {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 9999px;
+  font-family: var(--m3-body); font-size: 12px; line-height: 16px; font-weight: 600;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.wa-chip--mom { background: var(--m3-primary-c); color: var(--m3-primary); }
+.wa-chip--warn { background: var(--m3-warn-bg); color: var(--m3-warning); }
+
+/* ---- cards --------------------------------------------------------------- */
+.wa-bento { display: grid; gap: 16px; margin-top: 16px; align-items: stretch; }
+.wa-bento--hero { grid-template-columns: 1.65fr 1fr 1fr; }
+.wa-bento--four { grid-template-columns: repeat(4, 1fr); }
+/* Search and the conversion journey are one card across two columns, as the
+   design lays them out: both answer "where did the demand come from, and how
+   much of it made it through", and splitting them put a card edge mid-thought. */
+.wa-card--wide { grid-column: span 2; }
+.wa-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.wa-pair__col { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-width: 0; }
+.wa-pair__head { display: flex; flex-direction: column; gap: 4px; }
+.wa-pair__title {
+  font-family: var(--m3-body); font-size: 15px; line-height: 22px; font-weight: 600; color: var(--m3-ink);
+}
+.wa-accent { color: var(--m3-primary); }
+.wa-bento--two { grid-template-columns: 1fr 1fr; }
+
+.wa-card {
+  position: relative; display: flex; flex-direction: column; gap: 16px;
+  padding: 20px; border-radius: var(--m3-r-lg, 20px); background: var(--m3-low);
+  box-shadow: var(--shadow-sm); transition: box-shadow var(--dur-nav) var(--ease);
+  min-width: 0;
+}
+.wa-card:hover { box-shadow: var(--shadow-md); }
+.wa-card--signal { background: var(--m3-mid); }
+.wa-card__head { position: relative; display: flex; flex-direction: column; gap: 4px; }
+/* The reference design cut this button out of the card's corner. The notch was
+   built and removed again (see WebAnalytics.jsx): it read as damage against
+   borderless cards. The button keeps the corner; the card keeps its edges. */
+.wa-card__btn {
+  position: absolute; top: -4px; right: -4px;
+  display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px;
+  border-radius: 12px; background: var(--m3-high); color: var(--m3-primary);
+}
+.wa-card--signal .wa-card__btn { background: var(--m3-highest); }
+/* Uppercase, letter-spaced kicker -- and a deliberate departure from Ad
+   Reporting and Client Goals, whose mockups used a sentence-case eyebrow and
+   whose CLAUDE.md note says so. This design's eyebrows really are uppercase
+   ("CONSULTANT SIGNAL", "TRAFFIC MIX & TIME"), with the Title Case line under
+   them carrying the weight. Matching the two siblings instead would have been
+   the wrong accuracy to pick. */
+.wa-card__eyebrow {
+  display: flex; align-items: center; gap: 6px; padding-right: 42px;
+  font-family: var(--m3-body); font-size: 11px; line-height: 16px; font-weight: 500;
+  letter-spacing: 0.09em; text-transform: uppercase; color: var(--m3-ink-dim);
+}
+.wa-card__title {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 0; padding-right: 42px;
+  font-family: var(--m3-body); font-size: 15px; line-height: 22px; font-weight: 600; color: var(--m3-ink);
+}
+.wa-card__title em { font-style: normal; font-size: 13px; font-weight: 500; color: var(--m3-ink-dim); }
+.wa-colheads {
+  margin-left: auto; font-family: var(--m3-body); font-size: 12px; font-weight: 400; color: var(--m3-ink-faint);
+}
+
+/* ---- consultant signal --------------------------------------------------- */
+.wa-signal {
+  margin: 0; max-width: 54ch;
+  font-family: var(--m3-body); font-size: 15px; line-height: 23px; color: var(--m3-ink);
+}
+.wa-stats {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px;
+  padding: 14px 12px; border-radius: 16px; background: var(--m3-lowest);
+}
+.wa-stat { display: flex; flex-direction: column; gap: 2px; padding: 0 10px 0 0; min-width: 0; }
+.wa-stat + .wa-stat { padding-left: 10px; border-left: 1px solid var(--m3-outline); }
+.wa-stat__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wa-stat__label { font-size: 13px; line-height: 18px; color: var(--m3-ink-dim); white-space: nowrap; }
+.wa-stat__spark { display: flex; opacity: 0.55; flex: none; }
+/* The design sets these with `title-md` -- Geist 15/22 600, not the display
+   face. They read as a telemetry strip under the signal, not as four hero
+   numbers competing with the 142 next door. */
+.wa-stat__value {
+  font-family: var(--m3-body); font-size: 15px; line-height: 22px; font-weight: 600;
+  color: var(--m3-ink); font-variant-numeric: tabular-nums;
+}
+.wa-stat__note {
+  font-family: var(--m3-mono); font-size: 11px; line-height: 16px; color: var(--m3-ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+/* The design prints every delta in the primary colour -- every figure in its
+   sample month happens to be up. A real month that fell must not be painted
+   the same as one that rose, so only a fall departs from the design here. */
+.wa-stat__note, .wa-up { color: var(--m3-primary); }
+.wa-down { color: var(--m3-error); }
+
+/* ---- the month's trend --------------------------------------------------- */
+.wa-trend { position: relative; margin-top: 2px; }
+.wa-trend__svg { display: block; width: 100%; height: 108px; overflow: visible; }
+.wa-trend__dots { position: absolute; inset: 0 0 auto 0; height: 108px; pointer-events: none; }
+.wa-trend__mark {
+  position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px;
+  border-radius: 50%; background: var(--m3-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--m3-primary) 22%, transparent);
+}
+/* Only the 9px node is hoverable: the overlay itself takes no pointer events,
+   so this is not a bar stretched across the card. */
+.wa-trend__dot {
+  position: absolute; width: 9px; height: 9px; margin: -4px 0 0 -4px; border-radius: 50%;
+  background: transparent; pointer-events: auto; cursor: default;
+  transition: background var(--dur-pop, 0.14s) var(--ease);
+}
+.wa-trend__dot:hover, .wa-trend__dot:focus-visible { outline: none; background: var(--m3-primary); }
+.wa-trend__tip {
+  position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%) translateY(3px);
+  padding: 4px 9px; border-radius: 8px; background: var(--m3-highest); border: 1px solid var(--m3-outline);
+  font-family: var(--m3-mono); font-size: 11px; white-space: nowrap; color: var(--m3-ink);
+  opacity: 0; visibility: hidden; box-shadow: var(--shadow-md); z-index: 3;
+  transition: opacity var(--dur-pop, 0.14s) var(--ease), transform var(--dur-pop, 0.14s) var(--ease), visibility 0s linear 0.14s;
+}
+.wa-trend__dot:hover .wa-trend__tip, .wa-trend__dot:focus-visible .wa-trend__tip {
+  opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); transition-delay: 0s;
+}
+.wa-trend__dot:first-child .wa-trend__tip { left: 0; transform: translateY(3px); }
+.wa-trend__dot:first-child:hover .wa-trend__tip { transform: translateY(0); }
+.wa-trend__dot:last-of-type .wa-trend__tip { left: auto; right: 0; transform: translateY(3px); }
+.wa-trend__dot:last-of-type:hover .wa-trend__tip { transform: translateY(0); }
+.wa-trend__axis {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px;
+  font-family: var(--m3-mono); font-size: 11px; color: var(--m3-ink-faint);
+}
+.wa-trend__note { display: inline-flex; align-items: center; gap: 6px; }
+.wa-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--m3-primary); display: inline-block; }
+
+/* ---- figures, rings, legends --------------------------------------------- */
+.wa-figure-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wa-figure {
+  font-family: var(--m3-display); font-size: 40px; line-height: 46px; font-weight: 600;
+  letter-spacing: -1px; color: var(--m3-ink); font-variant-numeric: tabular-nums;
+}
+.wa-ring { position: relative; display: grid; place-items: center; }
+.wa-ring svg { display: block; }
+.wa-ring__glow { opacity: 0.85; }
+:root[data-theme="light"] .wa-ring__glow { opacity: 0.5; }
+.wa-ring__centre {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1px;
+  text-align: center; pointer-events: none;
+}
+.wa-ring__centre b {
+  font-family: var(--m3-display); font-size: 19px; line-height: 24px; font-weight: 600;
+  color: var(--m3-ink); font-variant-numeric: tabular-nums;
+}
+.wa-ring__centre i { font-style: normal; font-size: 11px; color: var(--m3-ink-faint); }
+.wa-ring-wrap { display: grid; place-items: center; }
+
+.wa-quality { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.wa-legend, .wa-rows, .wa-inline, .wa-pages, .wa-events { list-style: none; margin: 0; padding: 0; }
+.wa-legend li, .wa-inline li {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 13px; line-height: 22px; color: var(--m3-ink-dim); font-variant-numeric: tabular-nums;
+}
+.wa-inline { display: flex; gap: 12px; flex-wrap: wrap; }
+.wa-inline li { font-size: 12px; }
+.wa-sw { width: 8px; height: 8px; border-radius: 3px; flex: none; }
+
+.wa-rows li {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px;
+  padding: 3px 0; font-size: 13px; line-height: 20px; color: var(--m3-ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.wa-rows__name { color: var(--m3-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-rows__pct { font-family: var(--m3-mono); font-size: 12px; color: var(--m3-ink); }
+.wa-rows__meta { font-family: var(--m3-mono); font-size: 12px; color: var(--m3-ink-dim); text-align: right; white-space: nowrap; }
+.wa-rows__meta b { font-weight: 500; }
+
+/* ---- the three event tiles ------------------------------------------------ */
+.wa-minis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.wa-mini {
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 10px; border-radius: 12px; background: var(--m3-lowest); min-width: 0;
+}
+.wa-mini__label { font-size: 12px; line-height: 16px; color: var(--m3-ink-dim); }
+.wa-mini__value { font-family: var(--m3-mono); font-size: 12px; color: var(--m3-ink); font-variant-numeric: tabular-nums; }
+.wa-mini__goal { font-family: var(--m3-mono); font-size: 12px; color: var(--m3-ink-faint); }
+.wa-mini__bar { height: 3px; border-radius: 2px; background: var(--m3-high); overflow: hidden; margin-top: 6px; }
+.wa-mini__bar i { display: block; height: 100%; border-radius: 2px; }
+
+/* ---- geo ------------------------------------------------------------------ */
+.wa-geo { width: 100%; height: 96px; border-radius: 14px; background: var(--m3-lowest); display: block; }
+.wa-geo__rows { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.wa-geo__codes { font-family: var(--m3-mono); font-size: 12px; color: var(--m3-ink-dim); }
+.wa-geo__nums { font-family: var(--m3-mono); font-size: 12px; color: var(--m3-ink); font-variant-numeric: tabular-nums; }
+.wa-split { height: 4px; border-radius: 2px; background: var(--chart-hourly); overflow: hidden; }
+.wa-split i { display: block; height: 100%; background: var(--m3-primary); border-radius: 2px; }
+.wa-split__labels {
+  display: flex; justify-content: space-between; gap: 10px;
+  font-family: var(--m3-mono); font-size: 11px; color: var(--m3-ink-faint); font-variant-numeric: tabular-nums;
+}
+
+.wa-geo__matrix { fill: var(--m3-outline); opacity: 0.55; }
+
+/* ---- device --------------------------------------------------------------- */
+.wa-device { position: relative; display: grid; place-items: center; padding: 4px 0; }
+.wa-device__svg { width: 112px; height: 112px; }
+.wa-device__icon { position: absolute; color: var(--m3-primary); }
+.wa-health { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--m3-ink-dim); }
+.wa-pill {
+  padding: 4px 10px; border-radius: 9999px; background: var(--m3-primary-c); color: var(--m3-primary);
+  font-family: var(--m3-mono); font-size: 11px; font-variant-numeric: tabular-nums;
+}
+
+/* ---- search --------------------------------------------------------------- */
+.wa-gauge { width: 100%; height: 84px; display: block; }
+.wa-gauge__labels {
+  display: flex; justify-content: space-between; gap: 8px; margin-top: -8px;
+  font-size: 12px; color: var(--m3-ink-dim); font-variant-numeric: tabular-nums;
+}
+.wa-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wa-tile {
+  display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 12px; background: var(--m3-lowest);
+}
+.wa-tile span { font-size: 12px; color: var(--m3-ink-dim); }
+.wa-tile b {
+  font-family: var(--m3-mono); font-size: 13px; font-weight: 500; color: var(--m3-ink);
+  font-variant-numeric: tabular-nums;
+}
+.wa-tile em { font-style: normal; }
+
+/* ---- funnel --------------------------------------------------------------- */
+.wa-funnel { display: block; width: 100%; height: 80px; }
+.wa-funnel__labels { display: flex; gap: 6px; }
+.wa-funnel__labels span {
+  flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  font-size: 11px; color: var(--m3-ink-faint); font-variant-numeric: tabular-nums;
+}
+.wa-funnel__labels b {
+  font-family: var(--m3-mono); font-size: 12px; font-weight: 500; color: var(--m3-ink);
+}
+.wa-flagged b { color: var(--m3-warning); }
+
+/* ---- lists ---------------------------------------------------------------- */
+.wa-pages li {
+  display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 12px; background: var(--m3-lowest);
+  font-variant-numeric: tabular-nums;
+}
+.wa-pages li + li { margin-top: 8px; }
+.wa-pages__path { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wa-pages__path b {
+  font-family: var(--m3-mono); font-size: 13px; font-weight: 500; color: var(--m3-ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.wa-pages__path i { font-style: normal; font-size: 11px; color: var(--m3-ink-faint); }
+.wa-pages__spark { display: flex; opacity: 0.8; }
+.wa-pages__num { font-family: var(--m3-mono); font-size: 13px; color: var(--m3-ink); text-align: right; white-space: nowrap; }
+.wa-pages__num b { font-weight: 400; color: var(--m3-primary); }
+.wa-pages__num--dim { color: var(--m3-ink-dim); }
+
+.wa-events li {
+  display: grid; grid-template-columns: 22px 1fr auto auto; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 12px; background: var(--m3-lowest);
+}
+.wa-events li + li { margin-top: 8px; }
+.wa-events__dial { display: flex; }
+.wa-events__name {
+  font-family: var(--m3-mono); font-size: 13px; color: var(--m3-ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.wa-events__nums {
+  font-family: var(--m3-mono); font-size: 12px; color: var(--m3-ink-dim); font-variant-numeric: tabular-nums;
+}
+.wa-goal {
+  padding: 3px 9px; border-radius: 8px; background: var(--m3-high); color: var(--m3-ink-dim);
+  font-size: 11px; white-space: nowrap;
+}
+
+.wa-sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* ---- states --------------------------------------------------------------- */
+.wa-empty { margin: 0; font-size: 13px; color: var(--m3-ink-faint); }
+.wa-blank {
+  margin-top: 16px; padding: 32px; border-radius: var(--m3-r-lg, 20px); background: var(--m3-low);
+  box-shadow: var(--shadow-sm); text-align: center;
+}
+.wa-blank h2 { margin: 0 0 6px; font-family: var(--m3-body); font-size: 17px; font-weight: 600; color: var(--m3-ink); }
+.wa-blank p { margin: 0 auto; max-width: 56ch; font-size: 14px; line-height: 21px; color: var(--m3-ink-dim); }
+
+/* ---- the mode control is a segmented pill, not the app's underline strip --- */
+/* TabStrip sets the ink's top/height inline because it measures an underline,
+   so those two need !important here -- nothing else beats an inline style. */
+.wa-root .wa-tabs {
+  display: inline-flex; gap: 0; padding: 4px; margin-top: 0;
+  background: var(--m3-low); border-bottom: 0; border-radius: 9999px;
+}
+.wa-root .wa-tabs .pg-tab {
+  position: relative; z-index: 1; padding: 7px 16px;
+  border-bottom: 0; border-radius: 9999px; color: var(--m3-ink-dim);
+  font-family: var(--m3-body); font-size: 14px; line-height: 20px; font-weight: 500;
+  transition: color var(--dur-nav) var(--ease);
+}
+.wa-root .wa-tabs .pg-tab:hover { color: var(--m3-ink); }
+.wa-root .wa-tabs .pg-tab--active { color: var(--m3-on-primary); font-weight: 600; }
+.wa-root .wa-tabs .pg-tab:focus-visible { outline: 2px solid var(--m3-primary); outline-offset: 2px; }
+.wa-root .wa-tabs .pg-tabs__ink {
+  top: 4px !important; height: auto !important; bottom: 4px;
+  background: var(--m3-primary); border-radius: 9999px;
+}
+
+/* ---- narrower ------------------------------------------------------------- */
+@media (max-width: 1040px) {
+  .wa-bento--hero { grid-template-columns: 1fr 1fr; }
+  .wa-card--wide { grid-column: 1 / -1; }
+  .wa-card--signal { grid-column: 1 / -1; }
+  .wa-bento--four { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 860px) {
+  .wa-pair { grid-template-columns: 1fr; }
+  .wa-bento--hero, .wa-bento--four, .wa-bento--two { grid-template-columns: 1fr; }
+  .wa-stats { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .wa-stat + .wa-stat { padding-left: 0; border-left: 0; }
+  .wa-actions { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-card, .wa-trend__dot, .wa-trend__tip { transition: none; }
+}
