@@ -8,10 +8,14 @@
    What the mockup actually does, and the earlier version didn't:
 
    - FIVE surface levels, not one. Material 3's container ramp
-     (lowest -> low -> container -> high -> highest) carries all the depth, and
-     there is NOT A SINGLE box-shadow or gradient in the whole mockup. Depth is
-     colour plus a hairline outline. A page of identical cards on one grey is
-     what flat looks like; keep nesting one step up the ramp.
+     (lowest -> low -> container -> high -> highest) carries the depth. A page
+     of identical cards on one grey is what flat looks like; keep nesting one
+     step up the ramp.
+     The mockup drew a hairline outline around each card and used no shadow at
+     all. We do the opposite, on purpose: CARDS ARE BORDERLESS APP-WIDE -- see
+     .ov-card and .wr-card, which declare the hairline and then set it to
+     transparent -- and lift with --shadow-sm/--shadow-md instead. An outlined
+     tile here read as a transplant next to every other module.
    - Space Grotesk 600 for anything that reads as a figure or a heading, Geist
      for body and labels, Space Mono for machine text. Three faces doing three
      jobs, rather than one family at four sizes.
@@ -49,7 +53,9 @@
   --ar-body: "Geist", var(--font-body), sans-serif;
   --ar-mono: "Space Mono", var(--font-mono), monospace;
 
-  background: var(--ar-bg);
+  /* No background of its own: the app-wide aurora (AuroraBackdrop.jsx) has to
+     show through here exactly as it does in every other module. */
+  background: transparent;
   color: var(--ar-ink);
   font-family: var(--ar-body);
 }
@@ -95,11 +101,12 @@
 .ar-bento--one { grid-template-columns: 1fr; }
 
 .ar-card {
-  background: var(--ar-low); border: 1px solid var(--ar-outline); border-radius: var(--ar-r-md);
+  background: var(--ar-low); border-radius: var(--ar-r-md);
   padding: 16px; display: flex; flex-direction: column; gap: 16px;
-  transition: border-color 120ms var(--ease);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow var(--dur) var(--ease);
 }
-.ar-card:hover { border-color: var(--ar-ink-faint); }
+.ar-card:hover { box-shadow: var(--shadow-md); }
 .ar-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .ar-card__heading { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .ar-card__eyebrow {
@@ -188,9 +195,10 @@
 .ar-campaigns { display: flex; flex-direction: column; gap: 8px; }
 .ar-campaign {
   grid-template-columns: 1fr auto; gap: 16px;
-  background: var(--ar-high); border: 1px solid transparent; border-radius: var(--ar-r);
+  background: var(--ar-high); border-radius: var(--ar-r);
+  transition: background-color 120ms var(--ease);
 }
-.ar-campaign:hover { border-color: var(--ar-outline); }
+.ar-campaign:hover { background: var(--ar-highest); }
 .ar-campaign__main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ar-campaign__name { font-family: var(--ar-body); font-size: 15px; font-weight: 600; line-height: 22px; color: var(--ar-ink); }
 .ar-campaign__sub { font-family: var(--ar-mono); font-size: 12px; line-height: 16px; color: var(--ar-ink-faint); font-variant-numeric: tabular-nums; }
@@ -210,15 +218,15 @@
 .ar-creatives { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .ar-creative {
   display: flex; flex-direction: column; gap: 12px; padding: 12px;
-  background: var(--ar-high); border: 1px solid var(--ar-outline); border-radius: var(--ar-r-md);
+  background: var(--ar-high); border-radius: var(--ar-r-md);
 }
 .ar-creative__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ar-creative__platform { font-family: var(--ar-mono); font-size: 12px; color: var(--ar-ink-faint); text-transform: uppercase; }
 /* A text ad IS the copy -- when there's no image the preview stands on its own
    rather than reserving a grey rectangle that reads as a broken page. */
 .ar-creative__preview {
-  background: var(--ar-lowest); border: 1px solid var(--ar-outline);
-  border-radius: var(--ar-r); overflow: hidden; border-left: 3px solid var(--ar-primary-c);
+  background: var(--ar-lowest); border-radius: var(--ar-r); overflow: hidden;
+  border-left: 3px solid var(--ar-primary-c);
 }
 .ar-creative__img { width: 100%; height: 130px; object-fit: cover; display: block; }
 .ar-creative__copy { display: flex; flex-direction: column; gap: 6px; padding: 12px; }
@@ -241,8 +249,7 @@
 .ar-drawer__body { padding: 0 24px 24px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
 .ar-drawer__stats {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; padding: 16px;
-  background: var(--ar-high); border: 1px solid var(--ar-outline); border-radius: var(--ar-r-md);
-  font-variant-numeric: tabular-nums;
+  background: var(--ar-high); border-radius: var(--ar-r-md); font-variant-numeric: tabular-nums;
 }
 .ar-drawer__stats > div { display: flex; flex-direction: column; gap: 2px; }
 .ar-drawer__row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ar-ink-faint); }
@@ -263,7 +270,7 @@
 .ar-ed__body .pg-tabpane { display: flex; flex-direction: column; gap: 12px; }
 .ar-ed__block {
   display: flex; flex-direction: column; gap: 12px; padding: 16px;
-  background: var(--ar-high); border: 1px solid var(--ar-outline); border-radius: var(--ar-r-md);
+  background: var(--ar-high); border-radius: var(--ar-r-md);
 }
 .ar-ed__block-head { display: flex; align-items: center; gap: 8px; }
 .ar-ed__name { flex: 1; }
