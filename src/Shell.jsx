@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
-import { LayoutDashboard, FileText, BarChart3, TrendingUp, CalendarDays, Clock, Users, Building2, Sun, Moon, LogOut, ChevronLeft, ChevronRight, Settings, HelpCircle, Menu, X, MoreHorizontal, Handshake, Wallet, Megaphone, Goal } from "lucide-react";
+import { LayoutDashboard, FileText, BarChart3, TrendingUp, CalendarDays, Clock, Users, Building2, Sun, Moon, LogOut, ChevronLeft, ChevronRight, Settings, HelpCircle, Menu, X, MoreHorizontal, Handshake, Wallet, Megaphone, Goal, ChevronDown, PieChart } from "lucide-react";
 import Overview from "./Overview.jsx";
 import PlaceholderPage from "./PlaceholderPage.jsx";
 import LoginScreen from "./LoginScreen.jsx";
@@ -24,7 +24,7 @@ import { PG_DATA_EVENT, idbClear } from "./idbStore.js";
 import { ensureCacheOwner, releaseCacheOwner } from "./cacheOwner.js";
 import { PG_COST_CENTRES_KEY, THEME_KEY, COLLAPSE_KEY } from "./storageKeys.js";
 import { fetchOwnProfile, fetchOwnAccess, ROLE_LABELS } from "./usersSync.js";
-import { visibleNav, bottomNavFor, reachableKeys, canSee, settingsTabsFor, resolveAccess, isMissingRpcError, moduleScopeProps } from "./permissions.js";
+import { visibleNav, groupNav, bottomNavFor, reachableKeys, canSee, settingsTabsFor, resolveAccess, isMissingRpcError, moduleScopeProps } from "./permissions.js";
 import { fetchClientDirectory, directoryToInputs } from "./clientDirectory.js";
 import { useExitTransition, prefersReducedMotion } from "./exitTransition.js";
 
@@ -34,6 +34,8 @@ const NAV_ICONS = {
   overview: LayoutDashboard, invoicing: FileText, capacity: BarChart3, team: Users, clients: Building2,
   timesheet: CalendarDays, accruals: Clock, performance: TrendingUp, wages: Wallet, bdm: Handshake, adreporting: Megaphone, goals: Goal,
   settings: Settings, help: HelpCircle,
+  // Not a page: the parent row of a sidebar group (permissions.js NAV_GROUPS).
+  clientreporting: PieChart,
 };
 const withIcon = (m) => ({ ...m, icon: NAV_ICONS[m.key] });
 
@@ -50,28 +52,68 @@ function SidebarNav({ items, active, onGo, collapsed, style }) {
   const ref = useRef(null);
   const [pill, setPill] = useState(null);
   const [settled, setSettled] = useState(false);
+
+  // Which group (if any) is expanded. One at a time: this is a sidebar, not a tree.
+  const [openKey, setOpenKey] = useState(null);
+  const activeGroupKey = items.find((it) => it.group && it.children.some((c) => c.key === active))?.key ?? null;
+  // Opening/closing follows the page: land inside a group and it opens, go anywhere else
+  // and it closes. Keyed on `active` rather than on activeGroupKey alone so that selecting
+  // one ordinary item after another still collapses a group the user opened by hand --
+  // activeGroupKey stays null across those, and the group would otherwise sit open. It
+  // does NOT re-run while `active` holds still, which is what lets a hand-opened group
+  // stay open on the page the user opened it from.
+  useEffect(() => { setOpenKey(activeGroupKey); }, [active, activeGroupKey]);
+
   useLayoutEffect(() => {
     const root = ref.current;
     if (!root) return undefined;
     const measure = () => {
       const el = root.querySelector('[data-pg-active="true"]');
+      // Measured against the nav's own box, NOT with offsetTop: a row inside a group
+      // sits in a wrapper, and the moment anything in that chain is positioned (the
+      // hairline down the group needs it) offsetTop starts counting from the wrapper
+      // instead of the nav, and the pill lands near the top of the sidebar. Rects are
+      // relative to the viewport for everyone, so no ancestor can change the answer.
       // Active item lives in the other nav group (or none is reachable): fade the
       // pill out where it stands (geometry kept) rather than sliding it up to 0
       // on its way out, which reads as a stray object flying across the nav.
+      const base = root.getBoundingClientRect();
+      const box = el?.getBoundingClientRect();
       setPill((prev) => (el
-        ? { top: el.offsetTop, height: el.offsetHeight, visible: true }
+        ? { top: box.top - base.top, height: box.height, visible: true }
         : (prev ? { ...prev, visible: false } : null)));
     };
     measure();
+    // Also re-measures every frame of a group's expand/collapse: the nav's own height
+    // changes as the sub-list grows, so the rows below it move and the pill has to
+    // travel with them instead of waiting for the animation to finish and jumping.
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     if (ro) ro.observe(root);
     return () => { if (ro) ro.disconnect(); };
-  }, [items, active, collapsed]);
+  }, [items, active, collapsed, openKey]);
   useEffect(() => {
     if (!pill || settled) return undefined;
     const id = window.requestAnimationFrame(() => setSettled(true));
     return () => window.cancelAnimationFrame(id);
   }, [pill, settled]);
+
+  const link = (m, { child = false, hidden = false } = {}) => (
+    <button
+      key={m.key}
+      data-pg-active={active === m.key ? "true" : undefined}
+      className={"pg-sidebar__link" + (child ? " pg-navgroup__child" : "") + (active === m.key ? " pg-sidebar__link--active" : "")}
+      onClick={() => { if (!child) setOpenKey(null); onGo(m.key); }}
+      title={collapsed ? m.label : undefined}
+      // A collapsed group's rows are clipped, not removed, so that the height can
+      // animate -- which would otherwise leave them in the tab order, invisible.
+      tabIndex={hidden ? -1 : undefined}
+      aria-hidden={hidden ? "true" : undefined}
+    >
+      <m.icon size={16} />
+      <span className="pg-sidebar__hide-collapsed">{m.label}</span>
+    </button>
+  );
+
   return (
     <nav className="pg-sidebar__nav" style={style} ref={ref}>
       <span
@@ -81,18 +123,39 @@ function SidebarNav({ items, active, onGo, collapsed, style }) {
           ? { transform: `translateY(${pill.top}px)`, height: pill.height, opacity: pill.visible ? 1 : 0 }
           : { opacity: 0 }}
       />
-      {items.map((m) => (
-        <button
-          key={m.key}
-          data-pg-active={active === m.key ? "true" : undefined}
-          className={"pg-sidebar__link" + (active === m.key ? " pg-sidebar__link--active" : "")}
-          onClick={() => onGo(m.key)}
-          title={collapsed ? m.label : undefined}
-        >
-          <m.icon size={16} />
-          <span className="pg-sidebar__hide-collapsed">{m.label}</span>
-        </button>
-      ))}
+      {items.map((m) => {
+        if (!m.group) return link(m);
+        const open = openKey === m.key;
+        // Closed over the page you are on: the parent row carries the highlight, so the
+        // pill has something to sit on and the nav still says where you are. Without
+        // this it would measure a clipped child and strand itself past the group.
+        const standIn = !open && activeGroupKey === m.key;
+        return (
+          <div className="pg-navgroup" key={m.key}>
+            <button
+              type="button"
+              data-pg-active={standIn ? "true" : undefined}
+              className={"pg-sidebar__link pg-navgroup__parent" + (standIn ? " pg-sidebar__link--active" : "")}
+              aria-expanded={open}
+              onClick={() => setOpenKey((k) => (k === m.key ? null : m.key))}
+              title={collapsed ? m.label : undefined}
+            >
+              <m.icon size={16} />
+              <span className="pg-sidebar__hide-collapsed">{m.label}</span>
+              <ChevronDown
+                size={14}
+                aria-hidden="true"
+                className={"pg-chevron pg-navgroup__chev pg-sidebar__hide-collapsed" + (open ? " pg-chevron--open" : "")}
+              />
+            </button>
+            <div className={"pg-navgroup__items" + (open ? " pg-navgroup__items--open" : "")}>
+              <div className="pg-navgroup__inner" role="group" aria-label={m.label}>
+                {m.children.map((c) => link(c, { child: true, hidden: !open }))}
+              </div>
+            </div>
+          </div>
+        );
+      })}
     </nav>
   );
 }
@@ -318,7 +381,11 @@ export default function Shell() {
     return <FullScreenNotice onReload onSignOut={logOut}>Couldn't load what your account can access. Check your connection and reload.</FullScreenNotice>;
   }
   const nav = visibleNav(access);
-  const visibleModules = nav.modules.map(withIcon);
+  // groupNav folds Ad Reporting + Client Goals under one expanding "Client Reporting"
+  // parent; every other item is untouched, and the children keep their own module keys.
+  const visibleModules = groupNav(nav.modules).map((m) => (m.group
+    ? { ...withIcon(m), children: m.children.map(withIcon) }
+    : withIcon(m)));
   const visibleSecondary = nav.secondary.map(withIcon);
   const visibleBottomNav = bottomNavFor(access).map(withIcon);
   const settingsTabs = settingsTabsFor(access);
