@@ -57,10 +57,13 @@ export const BOTTOM_NAV_MODULES = [
 // consultant who is granted one of them later gets a group of one rather than a parent
 // row that opens onto nothing.
 export const NAV_GROUPS = [
-  // Each parent lands where the first of its visible children stood, so the groups keep
-  // NAV_MODULES' own order rather than needing one of their own.
-  { key: "operations", label: "Operations", children: ["capacity", "team", "accruals", "performance"] },
-  { key: "clientreporting", label: "Client Reporting", children: ["adreporting", "goals", "webanalytics", "wip"] },
+  // A parent lands where the first of its visible children stood, so the parents sit in
+  // NAV_MODULES' order without needing one of their own. The children, though, are listed
+  // in the group's order, which is free to differ: Client Goals leads Client Reporting
+  // because it is the page a consultant opens first, not because of where its module key
+  // happens to sit in NAV_MODULES.
+  { key: "operations", label: "Operations", children: ["capacity", "team", "clients", "accruals", "performance"] },
+  { key: "clientreporting", label: "Client Reporting", children: ["goals", "adreporting", "webanalytics", "wip"] },
 ];
 
 // Fold NAV_GROUPS' children into their parent, in place of the first one that is visible,
