@@ -5,6 +5,7 @@ import "./styles/app.css";
 import "./overview.css";
 import "./wages.css";
 import "./adreporting.css";
+import "./login.css";
 import Shell from "./Shell.jsx";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
