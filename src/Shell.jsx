@@ -22,7 +22,7 @@ import { PG_COST_CENTRES_KEY, THEME_KEY, COLLAPSE_KEY } from "./storageKeys.js";
 import { fetchOwnProfile, fetchOwnAccess, ROLE_LABELS } from "./usersSync.js";
 import { visibleNav, bottomNavFor, reachableKeys, canSee, settingsTabsFor, resolveAccess, isMissingRpcError, moduleScopeProps } from "./permissions.js";
 import { fetchClientDirectory, directoryToInputs } from "./clientDirectory.js";
-import { useExitTransition } from "./exitTransition.js";
+import { useExitTransition, prefersReducedMotion } from "./exitTransition.js";
 
 // Which nav items a user gets comes from permissions.js (driven by pginvoice_my_access());
 // this only adds the icons. Order/labels live there and are pinned by permissions.test.js.
@@ -190,10 +190,27 @@ export default function Shell() {
   // Applied on <html> (not just the shell) so the whole document — including anything
   // rendered outside .pg-shell, like a future modal or the browser's own UI chrome via
   // color-scheme — picks up the theme, not just the app content.
+  const firstThemeRun = useRef(true);
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    document.documentElement.style.colorScheme = theme;
+    // Cross-fade the colours, but only while actually switching: the class carries a
+    // `* { transition: ... }` rule, which left on permanently would lag every hover
+    // and keep the whole tree on the compositor. Skipped on the first run (that's the
+    // saved theme being applied at startup, not a switch) and under reduced motion,
+    // where it is a no-op anyway. The timer is cleared if the theme changes again
+    // mid-fade, so a double-click can't strand the class on <html>.
+    const root = document.documentElement;
+    let timer = null;
+    if (!firstThemeRun.current && !prefersReducedMotion()) {
+      root.classList.add("pg-theme-anim");
+      timer = window.setTimeout(() => root.classList.remove("pg-theme-anim"), 320);
+    }
+    firstThemeRun.current = false;
+    root.setAttribute("data-theme", theme);
+    root.style.colorScheme = theme;
     try { window.localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+    return () => {
+      if (timer) { window.clearTimeout(timer); root.classList.remove("pg-theme-anim"); }
+    };
   }, [theme]);
 
   useEffect(() => {

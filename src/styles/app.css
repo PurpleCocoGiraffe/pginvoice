@@ -1561,6 +1561,37 @@ span.pg-team-name { cursor: default; }
 .pg-pick-chip button { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
 .pg-pick-chip button:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 
+/* ---- reveals and chevrons --------------------------------------------------
+   The third kind of "it appeared": content revealed in place (a row's inline
+   breakdown, a group's sub-rows, a person's support list). Same arrival as a
+   pane, applied to whatever is conditionally rendered.
+
+   Collapsing is deliberately left instant. These push the content below them,
+   so fading one out while everything underneath has already jumped up reads as
+   a glitch, not as motion -- unlike a drawer, which leaves over the top of a
+   layout that isn't moving.
+
+   --fade is for table rows: `transform` does not apply to a display:table-row
+   box in every engine, so those get opacity alone. */
+.pg-reveal { animation: pg-pane-in var(--dur-pane) var(--ease); }
+.pg-reveal--fade { animation: pg-fade-in var(--dur-pane) var(--ease); }
+
+/* A disclosure chevron should turn, not jump to its other state. */
+.pg-chevron { transition: transform var(--dur-nav) var(--ease); }
+.pg-chevron--open { transform: rotate(180deg); }
+.pg-chevron--open90 { transform: rotate(90deg); }
+
+/* ---- theme switch ----------------------------------------------------------
+   Only <body>'s own background and text were transitioned, so switching theme
+   faded the page behind an instant hard flip of every card, border and label.
+   Shell.jsx puts this class on <html> for the length of the switch and takes it
+   off again: colours are never transitioned the rest of the time, where it
+   would lag hover states and keep the whole tree on the compositor. */
+.pg-theme-anim, .pg-theme-anim * {
+  transition: background-color var(--dur-pane) var(--ease), border-color var(--dur-pane) var(--ease),
+              color var(--dur-pane) var(--ease), fill var(--dur-pane) var(--ease) !important;
+}
+
 /* ---- press feedback --------------------------------------------------------
    A click should register as a press. Kept to a hair under 1:1 (and off for a
    disabled control, which isn't responding to anything). */
@@ -1574,7 +1605,10 @@ span.pg-team-name { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .pg-sidebar__pill--settled, .pg-tabs__ink--settled { transition: opacity 0.01ms linear; }
   .pg-pane, .pg-tabpane, .pg-menu, .pg-daterange__popover, .wr-popover,
-  .pg-drawer, .pg-drawer--closing, .pg-sidebar-backdrop { animation: none; }
+  .pg-drawer, .pg-drawer--closing, .pg-sidebar-backdrop,
+  .pg-reveal, .pg-reveal--fade { animation: none; }
+  .pg-chevron { transition: none; }
+  .pg-theme-anim, .pg-theme-anim * { transition: none !important; }
   .pg-btn:active:not(:disabled), .pg-btn-ghost:active:not(:disabled),
   .pg-pill:active:not(:disabled), .pg-menu-item:active { transform: none; }
   .pg-sidebar__link:active, .pg-bottom-nav__link:active svg, .pg-bottom-nav__link--active svg { transform: none; }

@@ -957,7 +957,7 @@ function CostCentreSection({ title, kind, items, assigned, folderList, managing,
             aria-controls={listId}
           >
             {expanded ? "Show fewer" : `${items.length} items`}
-            <ChevronDown size={12} style={{ transform: expanded ? "rotate(180deg)" : undefined }} />
+            <ChevronDown size={12} className={"pg-chevron" + (expanded ? " pg-chevron--open" : "")} />
           </button>
         )}
         {managing && (
