@@ -240,7 +240,7 @@ export default function LoginScreen({ onSuccess }) {
 
       <div className="pg-login__wrap">
         <section className="pg-login__hero">
-          <img className="pg-login__lockup" src="/assets/pg-wordmark-reverse.png" alt="Purple Giraffe" width="360" height="338" />
+          <img className="pg-login__lockup" src="/assets/pg-lockup-reverse.svg" alt="Purple Giraffe" width="862" height="818" />
           <p className="pg-login__kicker">Agency intelligence</p>
           <h1>Your marketing performance, <span>made clear.</span></h1>
           <p className="pg-login__lede">
@@ -249,7 +249,7 @@ export default function LoginScreen({ onSuccess }) {
         </section>
 
         <section className="pg-login__card">
-          <img className="pg-login__lockup pg-login__lockup--compact" src="/assets/pg-wordmark-reverse.png" alt="Purple Giraffe" />
+          <img className="pg-login__lockup pg-login__lockup--compact" src="/assets/pg-lockup-reverse.svg" alt="Purple Giraffe" />
           <p className="pg-login__eyebrow">Welcome back</p>
           <h2>Sign in to your<br />agency portal</h2>
 

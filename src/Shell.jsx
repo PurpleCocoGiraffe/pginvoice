@@ -419,8 +419,8 @@ export default function Shell() {
         <div className="pg-sidebar__brand">
           <img
             src={collapsed
-              ? (theme === "dark" ? "/assets/pg-icon-reverse.png" : "/assets/pg-icon-normal.png")
-              : (theme === "dark" ? "/assets/pg-wordmark-reverse.png" : "/assets/pg-wordmark-normal.png")}
+              ? (theme === "dark" ? "/assets/pg-icon-reverse.svg" : "/assets/pg-icon-normal.svg")
+              : (theme === "dark" ? "/assets/pg-lockup-reverse.svg" : "/assets/pg-lockup-normal.svg")}
             alt="Purple Giraffe"
             className="pg-sidebar__brand-logo"
           />
