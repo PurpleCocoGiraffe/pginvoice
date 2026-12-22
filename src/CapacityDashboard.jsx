@@ -864,7 +864,7 @@ function CapacityDashboardInner({ onNavigateTeam }) {
                               <tr>
                                 <td>
                                   <button className="pg-btn-ghost" style={{ padding: "2px 6px", marginRight: 6 }} onClick={() => toggleGroup(groupKey)}>
-                                    {groupOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                                    <ChevronRight size={11} className={"pg-chevron" + (groupOpen ? " pg-chevron--open90" : "")} />
                                   </button>
                                   {g.group} <span style={{ fontSize: 10, color: "var(--fg-tertiary)" }}>({g.rows.length} sub-projects)</span>
                                 </td>
@@ -881,7 +881,7 @@ function CapacityDashboardInner({ onNavigateTeam }) {
                               {groupOpen && g.rows.map((r) => {
                                 const { demand, avg, isOverridden } = demandFor(r, month, overrides);
                                 return (
-                                  <tr key={r.id}>
+                                  <tr key={r.id} className="pg-reveal--fade">
                                     <td style={{ paddingLeft: 34, color: "var(--fg-tertiary)" }}>{r.client}{r.offboardedFrom && month >= r.offboardedFrom && <span className="pg-tag pg-tag--muted pg-tag--pill" style={{ marginLeft: 5 }} title={r.offboardNote}>Offboarded</span>}{r.status === "archived" && <span className="pg-tag pg-tag--muted pg-tag--pill" style={{ marginLeft: 5 }} title={r.note}>Archived</span>}{realFolderSet.size > 0 && !multiFolderMatchesFor(r.group, [...realFolderSet])?.length && !findMatch(r.group, [...realFolderSet]) && <AlertTriangle size={11} style={{ marginLeft: 5, verticalAlign: -1, color: "var(--status-warn)" }} title={`"${r.group}" doesn't match any real ClickUp folder right now -- this client's actuals may be silently missing.`} />}</td>
                                     <td><span className="pg-tag pg-tag--pill" style={{ color: CLIENT_TYPE_TONES[basisToClientType(r.basis)] }} title={r.basis}>{CLIENT_TYPE_LABELS[basisToClientType(r.basis)]}</span></td>
                                     <td className="right num">{fmt(agreedAt(r, month))}</td>
@@ -1090,7 +1090,7 @@ function CapacityDashboardInner({ onNavigateTeam }) {
                       <div style={{ fontFamily: "var(--font-body)", fontWeight: 600, fontSize: 13, color: "var(--fg-primary)", display: "flex", alignItems: "center" }}>
                         {p.name}
                         {pm.resigningThisMonth && <AlertTriangle size={11} style={{ marginLeft: 5, verticalAlign: -1, color: "var(--status-warn)" }} />}
-                        {hasGiven && (isExpanded ? <ChevronDown size={12} style={{ marginLeft: 5, color: "var(--fg-tertiary)" }} /> : <ChevronRight size={12} style={{ marginLeft: 5, color: "var(--fg-tertiary)" }} />)}
+                        {hasGiven && <ChevronRight size={12} className={"pg-chevron" + (isExpanded ? " pg-chevron--open90" : "")} style={{ marginLeft: 5, color: "var(--fg-tertiary)" }} />}
                       </div>
                       <div style={{ display: "flex", gap: 16, marginTop: 4, alignItems: "flex-start" }}>
                         <div className="pg-cap-util-col--billable" style={{ flex: 1 }}>
@@ -1121,7 +1121,7 @@ function CapacityDashboardInner({ onNavigateTeam }) {
                     </div>
                   </div>
                   {isExpanded && (
-                    <div style={{ marginLeft: 44, marginTop: 6, padding: "8px 10px", background: "var(--bg-subtle, var(--accent-soft))", borderRadius: "var(--app-radius-sm)" }}>
+                    <div className="pg-reveal" style={{ marginLeft: 44, marginTop: 6, padding: "8px 10px", background: "var(--bg-subtle, var(--accent-soft))", borderRadius: "var(--app-radius-sm)" }}>
                       <p className="pg-footnote" style={{ margin: "0 0 6px", textTransform: "uppercase", letterSpacing: "0.04em" }}>Supporting</p>
                       {pc.given.map((g, i) => (
                         <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, padding: "2px 0" }}>
