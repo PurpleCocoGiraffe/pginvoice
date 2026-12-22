@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react";
-import { LayoutDashboard, FileText, BarChart3, TrendingUp, CalendarDays, Clock, Users, Building2, Sun, Moon, LogOut, ChevronLeft, ChevronRight, Settings, HelpCircle, Menu, X, MoreHorizontal, Handshake, Wallet, Megaphone, Goal, ChevronDown, PieChart, LineChart } from "lucide-react";
+import { LayoutDashboard, FileText, BarChart3, TrendingUp, CalendarDays, Clock, Users, Building2, Sun, Moon, LogOut, ChevronLeft, ChevronRight, Settings, HelpCircle, Menu, X, MoreHorizontal, Handshake, Wallet, Megaphone, Goal, ChevronDown, PieChart, LineChart, Workflow } from "lucide-react";
 import Overview from "./Overview.jsx";
 import PlaceholderPage from "./PlaceholderPage.jsx";
 import LoginScreen from "./LoginScreen.jsx";
@@ -35,8 +35,8 @@ const NAV_ICONS = {
   overview: LayoutDashboard, invoicing: FileText, capacity: BarChart3, team: Users, clients: Building2,
   timesheet: CalendarDays, accruals: Clock, performance: TrendingUp, wages: Wallet, bdm: Handshake, adreporting: Megaphone, goals: Goal, webanalytics: LineChart,
   settings: Settings, help: HelpCircle,
-  // Not a page: the parent row of a sidebar group (permissions.js NAV_GROUPS).
-  clientreporting: PieChart,
+  // Not pages: the parent rows of the sidebar groups (permissions.js NAV_GROUPS).
+  operations: Workflow, clientreporting: PieChart,
 };
 const withIcon = (m) => ({ ...m, icon: NAV_ICONS[m.key] });
 
@@ -382,8 +382,9 @@ export default function Shell() {
     return <FullScreenNotice onReload onSignOut={logOut}>Couldn't load what your account can access. Check your connection and reload.</FullScreenNotice>;
   }
   const nav = visibleNav(access);
-  // groupNav folds Ad Reporting + Client Goals under one expanding "Client Reporting"
-  // parent; every other item is untouched, and the children keep their own module keys.
+  // groupNav folds each NAV_GROUPS set under one expanding parent ("Operations",
+  // "Client Reporting"); every other item is untouched, and the children keep their
+  // own module keys.
   const visibleModules = groupNav(nav.modules).map((m) => (m.group
     ? { ...withIcon(m), children: m.children.map(withIcon) }
     : withIcon(m)));
