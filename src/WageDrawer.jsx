@@ -175,7 +175,7 @@ export function WageDrawer({ line, view, monthText, closed, initialTab = "recon"
         <TabBar tabs={TABS} active={tab} onChange={setTab} idBase={idp} label={`${line.name} details`} />
 
         {tab === "recon" && (
-          <div className="wr-drawer__body" {...tabPanelProps(idp, "recon")}>
+          <div className="wr-drawer__body pg-tabpane" {...tabPanelProps(idp, "recon")}>
             <LeaveSection line={line} month={monthText} perDay={view.perDay} />
             <ReconSection line={line} settings={view.settings} />
             <BillableSection line={line} />
@@ -200,7 +200,7 @@ export function WageDrawer({ line, view, monthText, closed, initialTab = "recon"
         )}
 
         {tab === "inputs" && (
-          <div className="wr-drawer__body" {...tabPanelProps(idp, "inputs")}>
+          <div className="wr-drawer__body pg-tabpane" {...tabPanelProps(idp, "inputs")}>
             <section className="wr-sec">
               <header className="wr-sec__head"><h3 className="wr-sec__title">Xero hours (L)</h3></header>
               <div className="wr-inline">
@@ -236,7 +236,7 @@ export function WageDrawer({ line, view, monthText, closed, initialTab = "recon"
         )}
 
         {tab === "review" && (
-          <div className="wr-drawer__body wr-review" {...tabPanelProps(idp, "review")}>
+          <div className="wr-drawer__body wr-review pg-tabpane" {...tabPanelProps(idp, "review")}>
             {REVIEW_FIELDS.map((f) => (
               <React.Fragment key={f.key}>
                 <CommentField id={`${idp}-${f.key}`} label={f.label} value={line[f.key]} onSave={(v) => save({ [f.key]: v })} />

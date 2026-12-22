@@ -566,7 +566,7 @@ function WagesReviewInner() {
       {saveError && <Banner tone="error" action={<button type="button" className="pg-btn-ghost" onClick={() => setSaveError(null)}>Dismiss</button>}>{saveError}</Banner>}
 
       {tab === "settings" && (
-        <div {...tabPanelProps("wr-page", "settings")}>
+        <div className="pg-tabpane" {...tabPanelProps("wr-page", "settings")}>
           {ok("roster") && ok("wagePeople") && ok("rules") && ok("settings")
             ? <WageSettings roster={src.roster.data} wagePeople={src.wagePeople.data} rules={src.rules.data} settingsRow={src.settings.data}
                 seenUsers={seenUsers} monthKey={monthKey} onChanged={(keys) => reload(keys)} />
@@ -574,7 +574,7 @@ function WagesReviewInner() {
         </div>
       )}
 
-      {tab === "review" && <div {...tabPanelProps("wr-page", "review")}>
+      {tab === "review" && <div className="pg-tabpane" {...tabPanelProps("wr-page", "review")}>
         {loading && (
           <>
             <div className="wr-kpis">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="ov-card ov-skeleton" aria-hidden="true" />)}</div>

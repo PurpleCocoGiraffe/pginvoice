@@ -37,12 +37,12 @@ export default function Settings({ tabs, ownRole, ownUserId }) {
         </div>
 
         {has("users") && (
-          <div {...tabPanelProps(idBase, "users")} hidden={active !== "users"} style={{ marginTop: 20 }}>
+          <div className="pg-tabpane" {...tabPanelProps(idBase, "users")} hidden={active !== "users"} style={{ marginTop: 20 }}>
             <UsersPanel ownRole={ownRole} ownUserId={ownUserId} />
           </div>
         )}
         {has("integrations") && (
-          <div {...tabPanelProps(idBase, "integrations")} hidden={active !== "integrations"} style={{ marginTop: 20 }}>
+          <div className="pg-tabpane" {...tabPanelProps(idBase, "integrations")} hidden={active !== "integrations"} style={{ marginTop: 20 }}>
             <Integrations />
           </div>
         )}

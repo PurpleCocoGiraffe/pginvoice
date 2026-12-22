@@ -838,7 +838,7 @@ button { font: inherit; }
 .pg-cap-note-row:last-child { border-bottom: 0; }
 
 /* ---- performance module: tabs ---------------------------------------------*/
-.pg-tabs { display: flex; gap: 22px; margin-top: 18px; border-bottom: 1px solid var(--border-soft); }
+.pg-tabs { display: flex; gap: 22px; margin-top: 18px; border-bottom: 1px solid var(--border-soft); position: relative; }
 .pg-tab {
   font-family: var(--font-body); font-size: 14px; font-weight: 500; background: none; border: none;
   cursor: pointer; color: var(--fg-tertiary); padding: 0 0 10px; border-bottom: 2px solid transparent;
@@ -846,6 +846,23 @@ button { font: inherit; }
 }
 .pg-tab:hover { color: var(--fg-secondary); }
 .pg-tab--active { color: var(--fg-primary); font-weight: 600; border-bottom-color: var(--accent); }
+/* Sliding underline (TabStrip in TabBar.jsx), the horizontal twin of the
+   sidebar pill: one line that travels to the clicked tab. Only a strip that
+   actually renders it gets --ink, and only then does the active tab drop its
+   own static border -- a plain .pg-tabs strip is unchanged. */
+.pg-tabs--ink .pg-tab--active { border-bottom-color: transparent; }
+.pg-tabs__ink {
+  position: absolute; left: 0; height: 2px; pointer-events: none;
+  border-radius: var(--app-radius-pill); background: var(--accent);
+}
+.pg-tabs__ink--settled {
+  transition: transform var(--dur-nav) var(--ease), width var(--dur-nav) var(--ease),
+              top var(--dur-nav) var(--ease), opacity 0.18s var(--ease);
+}
+/* Tab panels: conditionally rendered in Wages, hidden with [hidden] in Settings.
+   Either way the panel animates from scratch when it appears, so switching tabs
+   settles in rather than snapping, matching .pg-pane on module switches. */
+.pg-tabpane { animation: pg-pane-in var(--dur-pane) var(--ease); }
 
 /* ---- client invoicing: KPI summary row -------------------------------------
    Purple Giraffe Design OS §11.2 — one metric per card, headline number before
@@ -1503,7 +1520,7 @@ span.pg-team-name { cursor: default; }
    it: for anyone who asks the OS for less movement, the pill jumps, the pane
    appears, and nothing animates. */
 @media (prefers-reduced-motion: reduce) {
-  .pg-sidebar__pill--settled { transition: opacity 0.01ms linear; }
-  .pg-pane { animation: none; }
+  .pg-sidebar__pill--settled, .pg-tabs__ink--settled { transition: opacity 0.01ms linear; }
+  .pg-pane, .pg-tabpane { animation: none; }
   .pg-sidebar__link:active, .pg-bottom-nav__link:active svg, .pg-bottom-nav__link--active svg { transform: none; }
 }

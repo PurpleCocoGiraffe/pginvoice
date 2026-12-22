@@ -8,6 +8,7 @@ import { findMatch, multiFolderMatchesFor, folderVariants, isInternalFolder, bas
 import { SEED_CLIENTS, SEED_PEOPLE, FIXED_BASES, loadKey, agreedAt } from "./capacityData.js";
 import { useDismissable } from "./useDismissable.js";
 import { SearchBox } from "./SearchBox.jsx";
+import { TabStrip } from "./TabBar.jsx";
 import { CLICKUP_DB_KEY, CAP_CLIENTS_KEY, CAP_PEOPLE_KEY, PERF_NOTES_KEY } from "./storageKeys.js";
 import { LineChart } from "./LineChart.jsx";
 import { teamMonthlyTotals } from "./overviewData.js";
@@ -590,10 +591,13 @@ function PerformanceInner() {
         </div>
       )}
 
-      <div className="pg-tabs">
-        <button className={`pg-tab ${tab === "client" ? "pg-tab--active" : ""}`} onClick={() => setTab("client")}>Client</button>
-        <button className={`pg-tab ${tab === "team" ? "pg-tab--active" : ""}`} onClick={() => setTab("team")}>Team</button>
-      </div>
+      {/* TabStrip, not TabBar: these two tabs don't each own one panel (the date
+          filters below apply to both), so the tablist/tabpanel markup would be
+          a lie -- this is the same strip with the sliding underline only. */}
+      <TabStrip active={tab}>
+        <button data-pg-active={tab === "client" ? "true" : undefined} className={`pg-tab ${tab === "client" ? "pg-tab--active" : ""}`} onClick={() => setTab("client")}>Client</button>
+        <button data-pg-active={tab === "team" ? "true" : undefined} className={`pg-tab ${tab === "team" ? "pg-tab--active" : ""}`} onClick={() => setTab("team")}>Team</button>
+      </TabStrip>
 
       {hasData && (
         <div className="pg-panel" style={{ alignItems: "center" }}>
