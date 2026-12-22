@@ -35,9 +35,13 @@ export const PERF_NOTES_KEY = "perf_notes_v1";
 // external ad database is connected and they move to a shared table. Client data, so it
 // is cleared with the rest when a different user signs in.
 export const AD_REPORT_MANUAL_KEY = "pg-ad-reports-v1";
+// Client Goals: manually entered targets and activities per client-month, until they
+// have a shared table (see clientGoalsSource.js -- goals are team data and belong in
+// Postgres; this keeps them in one browser in the meantime).
+export const CLIENT_GOALS_MANUAL_KEY = "pg-client-goals-v1";
 // Supabase user id the cached data above belongs to (see cacheOwner.js). Not itself cleared.
 export const CACHE_OWNER_KEY = "pg-cache-owner";
 // localStorage keys holding a signed-in user's data (or filters over it), cleared when a
 // different user signs in or on sign-out. Deliberately NOT listed (kept per device):
 // THEME_KEY, COLLAPSE_KEY, and supabase-js's own "sb-*" auth session keys. Any new data-bearing key must be added here.
-export const USER_DATA_LOCAL_KEYS = [NAMEMAP_KEY, VIEWSTATE_KEY, PERF_NOTES_KEY, WAGES_PREFS_KEY, AD_REPORT_MANUAL_KEY];
+export const USER_DATA_LOCAL_KEYS = [NAMEMAP_KEY, VIEWSTATE_KEY, PERF_NOTES_KEY, WAGES_PREFS_KEY, AD_REPORT_MANUAL_KEY, CLIENT_GOALS_MANUAL_KEY];

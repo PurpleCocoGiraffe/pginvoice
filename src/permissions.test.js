@@ -26,7 +26,7 @@ const pairs = (list) => list.map((m) => [m.key, m.label]);
 // Modules added to the admin sidebar since that snapshot, each an approved addition
 // rather than a drift. A new entry belongs here only once it is deliberate: the point
 // of OLD_MODULES is that nothing slips into (or out of) the admin nav unnoticed.
-const ADDED_SINCE_OLD = [["adreporting", "Ad Reporting"]];
+const ADDED_SINCE_OLD = [["adreporting", "Ad Reporting"], ["goals", "Client Goals"]];
 const adminModulesNow = () => [...oldNav("admin").modules, ...ADDED_SINCE_OLD];
 
 // Shaped exactly like pginvoice_my_access() output (see supabase-tests/user_permissions_check.sql).
