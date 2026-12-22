@@ -43,6 +43,38 @@ export const BOTTOM_NAV_MODULES = [
   { key: "capacity", label: "Capacity" },
   { key: "team", label: "Team" },
 ];
+// Sidebar groups: modules that sit together under one expanding parent row, instead of
+// as siblings of everything else. The parent is NOT a page -- it has no module key, is
+// never in reachableKeys, and selecting it only opens the group -- so access is still
+// decided per child, by the child's own module key. A group appears only where at least
+// one of its children is visible, and carries only the visible ones, which means a
+// consultant who is granted one of them later gets a group of one rather than a parent
+// row that opens onto nothing.
+export const NAV_GROUPS = [
+  { key: "clientreporting", label: "Client Reporting", children: ["adreporting", "goals"] },
+];
+
+// Fold NAV_GROUPS' children into their parent, in place of the first one that is visible,
+// leaving everything else in order. Pure; pinned by permissions.test.js.
+export function groupNav(modules) {
+  const parentOf = new Map();
+  for (const g of NAV_GROUPS) for (const key of g.children) parentOf.set(key, g);
+  const out = [];
+  for (const m of modules) {
+    const g = parentOf.get(m.key);
+    if (!g) { out.push(m); continue; }
+    if (out.some((o) => o.key === g.key)) continue;   // its parent is already placed
+    out.push({
+      key: g.key,
+      label: g.label,
+      group: true,
+      // g.children order, not the order they happen to appear in NAV_MODULES.
+      children: g.children.map((key) => modules.find((x) => x.key === key)).filter(Boolean),
+    });
+  }
+  return out;
+}
+
 // Bottom-of-sidebar items. Settings holds the Users & permissions (admin tier) and
 // Integrations (Super Admin) tabs, which used to be separate "Users" / "Integrations" items.
 export const SECONDARY_MODULES = [

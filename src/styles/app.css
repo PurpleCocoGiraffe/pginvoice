@@ -352,6 +352,44 @@ button { font: inherit; }
   transition: transform var(--dur-nav) var(--ease), height var(--dur-nav) var(--ease), opacity 0.18s var(--ease);
 }
 
+/* ---- sidebar: a group that expands (permissions.js NAV_GROUPS) -----------
+   The parent row is not a page; it opens the group. The sub-list animates in
+   BOTH directions, unlike .pg-reveal elsewhere, which collapses instantly:
+   that rule exists because a reveal inside a page drops the content below it
+   upwards, and fading out after the jump reads as a glitch. Here the group is
+   the last thing in its own stack and the travelling pill moves with it, so
+   closing has something to follow and a snap would be the jarring option.
+
+   The height animates with grid-template-rows 0fr -> 1fr rather than a
+   measured pixel height: the sub-list can wrap at a narrow sidebar width, and
+   a cached scrollHeight would be wrong the first time it did. */
+.pg-navgroup { display: flex; flex-direction: column; }
+.pg-navgroup__chev { margin-left: auto; opacity: 0.6; }
+.pg-navgroup__items {
+  display: grid; grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-nav) var(--ease);
+}
+.pg-navgroup__items--open { grid-template-rows: 1fr; }
+/* min-height: 0 is what lets the row actually reach 0fr; overflow clips the
+   rows on the way. They stay in the DOM, so SidebarNav takes them out of the
+   tab order itself while the group is shut. */
+.pg-navgroup__inner {
+  display: flex; flex-direction: column; gap: 2px;
+  min-height: 0; overflow: hidden;
+}
+/* The breathing room above the first child is a MARGIN on the child, not padding
+   on the wrapper: padding sits outside the clipped content box, so a shut group
+   kept showing a 2px sliver of itself under the parent row. */
+.pg-navgroup__child:first-child { margin-top: 2px; }
+/* Indented, and with a hairline running down the group, so a child reads as
+   sitting under its parent rather than as one more top-level row. */
+.pg-navgroup__child { padding-left: 32px; }
+.pg-navgroup__inner::before {
+  content: ""; position: absolute; left: 21px; top: 4px; bottom: 0;
+  width: 1px; background: var(--border-subtle);
+}
+.pg-navgroup__inner { position: relative; }
+
 /* ---- sidebar: collapsed state, profile card, icon-only footer row --------
    Labels always render in the DOM now (not conditionally, per collapsed) so
    the mobile sheet — which reuses this same markup — never inherits a stale
@@ -361,6 +399,8 @@ button { font: inherit; }
 .pg-sidebar--collapsed { width: 76px; }
 .pg-sidebar--collapsed .pg-sidebar__hide-collapsed { display: none; }
 .pg-sidebar--collapsed .pg-sidebar__link { justify-content: center; padding-left: 10px; }
+.pg-sidebar--collapsed .pg-navgroup__child { padding-left: 10px; }
+.pg-sidebar--collapsed .pg-navgroup__inner::before { display: none; }
 .pg-sidebar--collapsed .pg-sidebar__brand { flex-direction: column; justify-content: center; gap: 8px; padding: 0; }
 .pg-sidebar--collapsed .pg-sidebar__brand .pg-sidebar__icon-btn { margin-left: 0 !important; }
 
@@ -428,6 +468,8 @@ button { font: inherit; }
   .pg-sidebar--collapsed { width: auto; }
   .pg-sidebar--collapsed .pg-sidebar__brand { flex-direction: row; justify-content: flex-start; padding: 4px; }
   .pg-sidebar--collapsed .pg-sidebar__link { justify-content: flex-start; padding: 9px 10px 9px 14px; }
+  .pg-sidebar--collapsed .pg-navgroup__child { padding-left: 32px; }
+  .pg-sidebar--collapsed .pg-navgroup__inner::before { display: block; }
   .pg-sidebar--collapsed .pg-sidebar__hide-collapsed { display: revert; }
 
   /* Collapsed by default: only the brand row + hamburger are visible. */
@@ -1626,6 +1668,7 @@ span.pg-team-name { cursor: default; }
   .pg-drawer, .pg-drawer--closing, .pg-sidebar-backdrop,
   .pg-reveal, .pg-reveal--fade { animation: none; }
   .pg-chevron { transition: none; }
+  .pg-navgroup__items { transition: none; }
   .pg-theme-anim, .pg-theme-anim * { transition: none !important; }
   .pg-btn:active:not(:disabled), .pg-btn-ghost:active:not(:disabled),
   .pg-pill:active:not(:disabled), .pg-menu-item:active { transform: none; }

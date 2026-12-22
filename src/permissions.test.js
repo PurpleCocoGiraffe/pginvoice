@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   effectiveScope, visibleNav, bottomNavFor, settingsTabsFor, reachableKeys, resolveModuleScope,
   accessFromRole, isMissingRpcError, accessSummary, resolveAccess, overrideChanges, hasAccessConfig, moduleScopeProps,
+  groupNav, NAV_GROUPS, visibleNav as _visibleNav,
 } from "./permissions.js";
 
 // What Shell.jsx rendered before per-user permissions (main @ 106b899), copied verbatim
@@ -259,5 +260,56 @@ describe("moduleScopeProps", () => {
   it("a non-admin granted all / none gets null", () => {
     const a = rpcAccess("consultant", { overview: "all", invoicing: "none" });
     expect(moduleScopeProps(a)).toEqual({ overview: null, invoicing: null, timesheet: null, wages: null });
+  });
+});
+
+// The sidebar's one expanding group. The parent is presentation: it has no module key,
+// so it must never become a page, and access stays a per-child decision.
+describe("groupNav", () => {
+  const nav = (keys) => keys.map((key) => ({ key, label: key }));
+  const keysOf = (items) => items.map((i) => i.key);
+
+  it("folds the children under one parent, where the first of them stood", () => {
+    const out = groupNav(nav(["overview", "clients", "adreporting", "goals", "bdm"]));
+    expect(keysOf(out)).toEqual(["overview", "clients", "clientreporting", "bdm"]);
+    const group = out.find((i) => i.key === "clientreporting");
+    expect(group.group).toBe(true);
+    expect(group.label).toBe("Client Reporting");
+    expect(keysOf(group.children)).toEqual(["adreporting", "goals"]);
+  });
+
+  it("orders the children as NAV_GROUPS lists them, not as they arrive", () => {
+    const out = groupNav(nav(["goals", "adreporting"]));
+    expect(keysOf(out[0].children)).toEqual(["adreporting", "goals"]);
+  });
+
+  it("leaves a list with no grouped module exactly as it was", () => {
+    const items = nav(["overview", "invoicing", "wages"]);
+    expect(groupNav(items)).toEqual(items);
+  });
+
+  it("carries only the visible children, so a group of one is possible", () => {
+    const out = groupNav(nav(["overview", "goals"]));
+    expect(keysOf(out)).toEqual(["overview", "clientreporting"]);
+    expect(keysOf(out[1].children)).toEqual(["goals"]);
+  });
+
+  it("renders no parent at all when the user can see neither child", () => {
+    expect(keysOf(groupNav(nav(["overview", "timesheet"])))).toEqual(["overview", "timesheet"]);
+  });
+
+  it("the parent is not a module key, so it can never be landed on", () => {
+    // reachableKeys is built from visibleNav, which groupNav never touches -- this
+    // pins that a group key cannot collide with a real module's.
+    const admin = { role: "admin", isAdminTier: true, modules: {} };
+    const reachable = reachableKeys(admin);
+    for (const g of NAV_GROUPS) expect(reachable).not.toContain(g.key);
+    expect(reachable).toEqual(expect.arrayContaining(["adreporting", "goals"]));
+  });
+
+  it("every child names a real module", () => {
+    const admin = { role: "admin", isAdminTier: true, modules: {} };
+    const all = _visibleNav(admin).modules.map((m) => m.key);
+    for (const g of NAV_GROUPS) for (const c of g.children) expect(all).toContain(c);
   });
 });
