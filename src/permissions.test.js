@@ -263,8 +263,8 @@ describe("moduleScopeProps", () => {
   });
 });
 
-// The sidebar's one expanding group. The parent is presentation: it has no module key,
-// so it must never become a page, and access stays a per-child decision.
+// The sidebar's expanding groups. A parent is presentation: it has no module key, so it
+// must never become a page, and access stays a per-child decision.
 describe("groupNav", () => {
   const nav = (keys) => keys.map((key) => ({ key, label: key }));
   const keysOf = (items) => items.map((i) => i.key);
@@ -281,6 +281,30 @@ describe("groupNav", () => {
   it("orders the children as NAV_GROUPS lists them, not as they arrive", () => {
     const out = groupNav(nav(["webanalytics", "goals", "adreporting"]));
     expect(keysOf(out[0].children)).toEqual(["adreporting", "goals", "webanalytics"]);
+  });
+
+  it("folds Operations where Capacity Planning stood, keeping the rest in order", () => {
+    const out = groupNav(nav(["overview", "invoicing", "capacity", "team", "clients", "timesheet", "accruals", "performance", "wages"]));
+    expect(keysOf(out)).toEqual(["overview", "invoicing", "operations", "clients", "timesheet", "wages"]);
+    const group = out.find((i) => i.key === "operations");
+    expect(group.group).toBe(true);
+    expect(group.label).toBe("Operations");
+    expect(keysOf(group.children)).toEqual(["capacity", "team", "accruals", "performance"]);
+  });
+
+  it("folds both groups in one pass, each where its own first child stood", () => {
+    const out = groupNav(nav(["overview", "capacity", "clients", "accruals", "goals", "bdm", "adreporting"]));
+    expect(keysOf(out)).toEqual(["overview", "operations", "clients", "clientreporting", "bdm"]);
+    expect(keysOf(out[1].children)).toEqual(["capacity", "accruals"]);
+    expect(keysOf(out[3].children)).toEqual(["adreporting", "goals"]);
+  });
+
+  it("no module is claimed by two groups", () => {
+    const seen = new Set();
+    for (const g of NAV_GROUPS) for (const c of g.children) {
+      expect(seen.has(c)).toBe(false);
+      seen.add(c);
+    }
   });
 
   it("leaves a list with no grouped module exactly as it was", () => {
@@ -304,7 +328,7 @@ describe("groupNav", () => {
     const admin = { role: "admin", isAdminTier: true, modules: {} };
     const reachable = reachableKeys(admin);
     for (const g of NAV_GROUPS) expect(reachable).not.toContain(g.key);
-    expect(reachable).toEqual(expect.arrayContaining(["adreporting", "goals", "webanalytics"]));
+    expect(reachable).toEqual(expect.arrayContaining(["adreporting", "goals", "webanalytics", "capacity", "team", "accruals", "performance"]));
   });
 
   it("every child names a real module", () => {

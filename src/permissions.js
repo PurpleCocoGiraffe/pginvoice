@@ -47,13 +47,16 @@ export const BOTTOM_NAV_MODULES = [
   { key: "team", label: "Team" },
 ];
 // Sidebar groups: modules that sit together under one expanding parent row, instead of
-// as siblings of everything else. The parent is NOT a page -- it has no module key, is
+// as siblings of everything else. A module belongs to at most one group. The parent is NOT a page -- it has no module key, is
 // never in reachableKeys, and selecting it only opens the group -- so access is still
 // decided per child, by the child's own module key. A group appears only where at least
 // one of its children is visible, and carries only the visible ones, which means a
 // consultant who is granted one of them later gets a group of one rather than a parent
 // row that opens onto nothing.
 export const NAV_GROUPS = [
+  // Each parent lands where the first of its visible children stood, so the groups keep
+  // NAV_MODULES' own order rather than needing one of their own.
+  { key: "operations", label: "Operations", children: ["capacity", "team", "accruals", "performance"] },
   { key: "clientreporting", label: "Client Reporting", children: ["adreporting", "goals", "webanalytics"] },
 ];
 
