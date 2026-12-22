@@ -192,7 +192,7 @@ export function platformTabsFor(report) {
   const live = PLATFORMS.filter((p) => report.campaigns.some((c) => c.platform === p.key));
   if (live.length === 0) return [];
   const tabs = live.map((p) => ({ key: p.key, label: p.label }));
-  return live.length > 1 ? [{ key: ALL_PLATFORMS, label: "All platforms" }, ...tabs] : tabs;
+  return live.length > 1 ? [{ key: ALL_PLATFORMS, label: "All Platforms" }, ...tabs] : tabs;
 }
 
 export function deriveTotals(campaigns) {

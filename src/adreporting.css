@@ -428,3 +428,27 @@
   .ar-pick__panel { animation: none; }
   .ar-pick__chev, .ar-pick__trigger { transition: none; }
 }
+
+/* ---- platform tabs: a segmented control --------------------------------- */
+/* The strip keeps TabStrip's one travelling highlight -- here it is the solid
+   pill rather than an underline, so the selection slides between platforms
+   instead of blinking. The ink's `top` and `height` are set inline by
+   TabStrip (it measures an underline), which is why these two have to be
+   !important: nothing else beats an inline style. */
+.ar-root .ar-tabs {
+  display: inline-flex; gap: 0; padding: 4px; margin-top: 0;
+  background: var(--ar-low); border-bottom: 0; border-radius: 9999px;
+}
+.ar-root .ar-tabs .pg-tab {
+  position: relative; z-index: 1; padding: 8px 18px;
+  border-bottom: 0; border-radius: 9999px; color: var(--ar-ink-dim);
+  font-family: var(--ar-body); font-size: 15px; line-height: 22px; font-weight: 500;
+  transition: color var(--dur-nav) var(--ease);
+}
+.ar-root .ar-tabs .pg-tab:hover { color: var(--ar-ink); }
+.ar-root .ar-tabs .pg-tab--active { color: var(--ar-on-primary); font-weight: 600; }
+.ar-root .ar-tabs .pg-tab:focus-visible { outline: 2px solid var(--ar-primary); outline-offset: 2px; }
+.ar-root .ar-tabs .pg-tabs__ink {
+  top: 4px !important; height: auto !important; bottom: 4px;
+  background: var(--ar-primary); border-radius: 9999px;
+}
