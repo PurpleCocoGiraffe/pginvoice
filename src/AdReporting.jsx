@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import {
   BarChart3, Megaphone, MousePointerClick, TrendingDown, Target, Eye, EyeOff,
-  Pencil, X, ExternalLink, Image as ImageIcon, Search, Share2, RefreshCw,
+  Pencil, X, ExternalLink, Search, Share2, RefreshCw,
 } from "lucide-react";
 import { TabStrip } from "./TabBar.jsx";
 import { Sparkline } from "./Sparkline.jsx";
@@ -121,9 +121,10 @@ function CreativeCard({ ad }) {
         <Tag tone={state.tone}>{state.label}</Tag>
       </div>
       <div className="ar-creative__preview">
-        {ad.imageUrl
-          ? <img src={ad.imageUrl} alt="" className="ar-creative__img" />
-          : <div className="ar-creative__img ar-creative__img--empty"><ImageIcon size={16} aria-hidden="true" /><span>No creative image</span></div>}
+        {/* No placeholder rectangle when there's no image: a search ad IS its
+            copy, and five grey boxes down the row read as a broken page
+            rather than as an ad with no picture. */}
+        {ad.imageUrl && <img src={ad.imageUrl} alt="" className="ar-creative__img" />}
         <div className="ar-creative__copy">
           {ad.url && <span className="ar-creative__url">Sponsored · {ad.url}</span>}
           <p className="ar-creative__headline">{ad.headline}</p>
@@ -242,7 +243,7 @@ export default function AdReporting() {
   const ctrTone = toneAgainstTarget(totals?.ctr, targets.ctr);
 
   return (
-    <div className={"pg-app" + (shownCampaign ? " pg-app--drawer" : "") + (campaignExiting ? " pg-app--drawer-closing" : "")}>
+    <div className={"pg-app ar-root" + (shownCampaign ? " pg-app--drawer" : "") + (campaignExiting ? " pg-app--drawer-closing" : "")}>
       <div className="pg-container">
         <div className="pg-app-header">
           <div>
@@ -326,7 +327,7 @@ export default function AdReporting() {
                 <CardHead eyebrow="Return on ad spend" title="Ad performance" icon={Megaphone} />
                 <div className="ar-hero__figures">
                   <div className="ar-hero__main">
-                    <span className="pg-stat__value ar-hero__roas" style={roasTone ? { color: TONE_COLORS[roasTone] } : undefined}>{fmtX(totals.roas)}</span>
+                    <span className="ar-hero__roas" style={roasTone ? { color: TONE_COLORS[roasTone] } : undefined}>{fmtX(totals.roas)}</span>
                     {view.sparkline && <Sparkline points={view.sparkline} color={roasTone ? TONE_COLORS[roasTone] : "var(--accent)"} width={120} height={32} />}
                   </div>
                   <div className="ar-hero__side">
@@ -345,7 +346,7 @@ export default function AdReporting() {
 
               <div className="ar-card">
                 <CardHead eyebrow={targets.cpa ? `Target ${fmtMoney(targets.cpa)}` : "No target set"} title="Cost per lead" icon={TrendingDown} />
-                <span className="pg-stat__value" style={cpaTone ? { color: TONE_COLORS[cpaTone] } : undefined}>
+                <span className="ar-figure" style={cpaTone ? { color: TONE_COLORS[cpaTone] } : undefined}>
                   {totals.cpa === null ? "n/a" : fmtMoney2(totals.cpa)}
                 </span>
                 <p className="ar-delta">
@@ -370,7 +371,7 @@ export default function AdReporting() {
 
               <div className="ar-card">
                 <CardHead eyebrow={targets.ctr ? `Benchmark ${fmtPct(targets.ctr, 1)}` : "No benchmark set"} title="Click-through rate" icon={MousePointerClick} />
-                <span className="pg-stat__value" style={ctrTone ? { color: TONE_COLORS[ctrTone] } : undefined}>{fmtPct(totals.ctr)}</span>
+                <span className="ar-figure" style={ctrTone ? { color: TONE_COLORS[ctrTone] } : undefined}>{fmtPct(totals.ctr)}</span>
                 <p className="ar-delta">{fmtNum(totals.clicks)} clicks from {fmtNum(totals.impressions)} impressions</p>
                 <div className="ar-ctr-list">
                   {view.campaigns.slice(0, 4).map((c) => (
