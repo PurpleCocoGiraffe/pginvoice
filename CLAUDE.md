@@ -157,6 +157,16 @@ The live RLS policies and `pg_*` helpers (`pg_is_admin_tier`, `pg_has_client_acc
 - `src/format.js` — shared formatting helpers. `isPackageLikeType` (package/strategy only) is intentionally named differently from Clients.jsx's own `hasAgreedHoursField` (package/strategy/quoted) so a future edit can't accidentally import one where the other belongs and silently change Quoted's behavior.
 - `src/printTemplate.js` — builds the branded PDF export (`buildPrintHtml` per client; `buildGroupSummaryHtml` / `printGroupSummaryPdf` = "Export summary (no line items)" on a group's parent row and drawer, only for a client with sub-projects or a cost-centre roll-up: each card's cost-centre hours, reconciliation/quoted figures and invoices, plus an all-projects hours total -- no task list, and quoted sub-projects are left out (Kelly: Majestic Plumbing's summary = Majestic Plumbing + Commercial Leak Tech, not the Quoted Web Project); both share `reconciliationHtml` + `docHtml`). A cost centre's own PDF heading comes from `lineItemTitle` (no repeated client name: a folder already starting with the client's name is used as-is, an initials prefix like "MP - " becomes the name; pinned by `lineItemTitle.test.js`), and PDF / copy-summary text uses plain hyphens, never em dashes (missing figures print "n/a"); pulls in `letterheadFooter.js` and `nordiqueFont.js` (raw base64 asset blobs — a letterhead image and the licensed "Nordique Pro" font, embedded because the font has no public CDN/Google Fonts distribution; comments explicitly warn never to substitute another font like Quicksand).
 
+### Brand assets (`public/assets`)
+
+The lockup and the icon are **SVG**, in a normal (dark-on-light) and a reverse (light-on-dark) pair, picked by theme in Shell.jsx and always reverse on the sign-in screen (which is always dark). All four are generated from ONE supplied file, `PG-Reverse.svg`:
+
+- `pg-lockup-reverse.svg` is that file, byte for byte. Its paths were deliberately **not** re-exported or precision-trimmed: rounding the coordinates to 3 decimals saves 14 KB gzipped but opens hairline seams where two shapes abut, measured at ~2,000 changed pixels in a 1000px render. Not a trade worth making on the primary mark.
+- `pg-lockup-normal.svg` is the same artwork with its two colours swapped to the ones the **official** `pg-wordmark-normal.png` actually uses -- body `#2e1a47`, spots `#aba3b5`, both sampled from that PNG rather than invented. The artwork is two-tone (white body with the spots reversed out in `#2e1a47`), so a CSS `mask` or `filter` **cannot** derive one theme from the other; two files is the only honest way.
+- `pg-icon-*.svg` are the same files with the viewBox cropped to `0 -1 22.75 81.8` -- 95/360 of the lockup width, the crop the official icon PNG already used -- so the collapsed sidebar shows the giraffe without the wordmark and there is no second artwork to keep in step.
+
+The old `pg-wordmark-*.png` / `pg-icon-*.png` are no longer referenced and can go; `giraffe-mark.png` stays, it is the favicon in `index.html`.
+
 ### Small/shared components, one-liners
 
 - `avatar.jsx` — `resizePhotoFile` (cover-crops an uploaded photo to a 160×160 JPEG data URL), `PersonAvatar`, `ClientAvatar` (colored-initials fallback hashed from name, graceful favicon `onError` fallback).

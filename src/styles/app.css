@@ -303,10 +303,11 @@ button { font: inherit; }
   transition: width var(--dur) var(--ease), background var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
 }
 .pg-sidebar__brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
-/* Full lockup (icon + "Purple Giraffe" wordmark baked into the image), swapped
-   between the normal (dark-on-light) and reverse (light-on-dark) source files
-   in Shell.jsx by the current theme rather than fighting a single asset with
-   filters -- sized to WIDTH so it actually spreads across the panel instead of
+/* Full lockup (icon + "Purple Giraffe" wordmark), swapped between the normal
+   (dark-on-light) and reverse (light-on-dark) source files in Shell.jsx by the
+   current theme rather than fighting a single asset with filters -- the supplied
+   artwork is two-tone (white body, dark spots reversed out), so a mask or a
+   filter cannot produce one theme from the other -- sized to WIDTH so it actually spreads across the panel instead of
    sitting as a small icon-height mark with a wall of empty space beside it;
    collapsed state swaps to the icon-only crop (same artwork, no wordmark) sized
    to fit the icon rail instead of shrinking the full lockup illegibly small. */
