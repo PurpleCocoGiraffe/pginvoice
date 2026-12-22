@@ -2,6 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallba
 import { LayoutDashboard, FileText, BarChart3, TrendingUp, CalendarDays, Clock, Users, Building2, Sun, Moon, LogOut, ChevronLeft, ChevronRight, Settings, HelpCircle, Menu, X, MoreHorizontal, Handshake, Wallet, Megaphone } from "lucide-react";
 import Overview from "./Overview.jsx";
 import PlaceholderPage from "./PlaceholderPage.jsx";
+import LoginScreen from "./LoginScreen.jsx";
 import PGReconciliation from "./App.jsx";
 import CapacityDashboard from "./CapacityDashboard.jsx";
 import PerformanceScorecard from "./PerformanceScorecard.jsx";
@@ -107,57 +108,10 @@ function FullScreenNotice({ children, onReload, onSignOut }) {
   );
 }
 
-// Real Supabase Auth — checked server-side. Every pginvoice_* table's RLS
-// policy requires the `authenticated` role, so signing in here is what
-// actually unlocks data access, not just a client-side gate on the UI.
-function LoginGate({ onSuccess }) {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError("");
-    try {
-      const { data, error: authError } = await supabase.auth.signInWithPassword({ email, password });
-      setSubmitting(false);
-      if (authError) {
-        // Wrong credentials come back as a 400 with this exact reason -- everything
-        // else (outage, rate limit, network hiccup) gets its real message instead of
-        // being flattened to "wrong password", which just told a user hitting a real
-        // outage to keep retrying the same credentials forever.
-        setError(authError.status === 400 ? "Incorrect email or password." : (authError.message || "Sign-in failed. Please try again."));
-        return;
-      }
-      onSuccess(data.session);
-    } catch (e) {
-      setSubmitting(false);
-      setError("Couldn't reach the server. Check your connection and try again.");
-    }
-  };
-
-  return (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", background: "var(--bg-base)", padding: 16 }}>
-      <form onSubmit={submit} className="pg-cap-card" style={{ width: 320, maxWidth: "100%", display: "flex", flexDirection: "column", gap: 14 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 4 }}>
-          <img src="/assets/giraffe-mark.png" alt="Purple Giraffe" style={{ height: 44, width: "auto" }} />
-        </div>
-        <label className="pg-field">
-          <span className="pg-field__label">Email</span>
-          <input className="pg-input" type="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
-        </label>
-        <label className="pg-field">
-          <span className="pg-field__label">Password</span>
-          <input className="pg-input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-        </label>
-        {error && <p className="pg-footnote" style={{ color: "var(--status-over)" }}>{error}</p>}
-        <button className="pg-btn" type="submit" disabled={submitting} style={{ justifyContent: "center" }}>{submitting ? "Signing in…" : "Sign in"}</button>
-      </form>
-    </div>
-  );
-}
+// Auth is real and checked server-side: every pginvoice_* table's RLS policy
+// requires the `authenticated` role, so signing in is what actually unlocks
+// data access, not just a client-side gate on the UI. The sign-in screen itself
+// lives in LoginScreen.jsx.
 
 export default function Shell() {
   // null = still checking for an existing session (avoids a login-screen flash
@@ -344,7 +298,7 @@ export default function Shell() {
   const costCentres = useMemo(() => ({ ...costCentreState, refresh: refreshCostCentres }), [costCentreState, refreshCostCentres]);
 
   if (session === null) return null; // brief check, avoids a login-screen flash
-  if (!session) return <LoginGate onSuccess={setSession} />;
+  if (!session) return <LoginScreen onSuccess={setSession} />;
   if (cacheError) {
     return <FullScreenNotice onReload onSignOut={logOut}>Couldn't clear data saved in this browser by a previous account. Reload to try again.</FullScreenNotice>;
   }
