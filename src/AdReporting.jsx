@@ -38,17 +38,68 @@ function Tag({ tone, children }) {
   return <span className="pg-tag pg-tag--pill ar-tag" style={{ color }}>{children}</span>;
 }
 
-function CardHead({ eyebrow, title, icon: Icon, actions }) {
+const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// "2026-09" -> "Sep". An axis end has room for three letters, not a full label.
+function shortMonth(mk) {
+  const n = Number(String(mk || "").slice(5, 7));
+  return n >= 1 && n <= 12 ? MONTH_ABBR[n - 1] : "";
+}
+
+function CardHead({ eyebrow, title, icon: Icon, actions, sub }) {
+  // The design puts the icons in a NOTCH: a cut-out of the card's top-right
+  // corner filled with the page colour, with round buttons sitting in it. The
+  // heading reserves room for it rather than sharing a flex row.
   return (
-    <div className="ar-card__head">
+    <>
+      {(Icon || actions) && (
+        <div className="ar-card__notch">
+          {actions}
+          {Icon && <span className="ar-card__icon" aria-hidden="true"><Icon size={16} /></span>}
+        </div>
+      )}
       <div className="ar-card__heading">
         {eyebrow && <span className="ar-card__eyebrow">{eyebrow}</span>}
         <h3 className="ar-card__title">{title}</h3>
+        {sub && <span className="ar-card__sub">{sub}</span>}
       </div>
-      <div className="ar-card__actions">
-        {actions}
-        {Icon && <span className="ar-card__icon" aria-hidden="true"><Icon size={15} /></span>}
-      </div>
+    </>
+  );
+}
+
+/* The hero's trend, drawn as the design draws it: a soft area under a round
+   line, full card width, with the first and last period named underneath.
+   Points are the real ROAS history; with fewer than two there is no trend to
+   claim and nothing is drawn. */
+function AreaTrend({ points, labels }) {
+  // roasSparkline can carry nulls (a month with no spend); drop those and the
+  // labels beside them rather than plotting a 0 that never happened.
+  const kept = (points || []).map((v, i) => [v, labels?.[i]]).filter(([v]) => v !== null && v !== undefined);
+  if (kept.length < 2) return null;
+  const vals = kept.map(([v]) => v);
+  const ends = [kept[0][1], kept[kept.length - 1][1]].filter(Boolean);
+  const W = 360, H = 56;
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  const span = hi - lo || 1;
+  const xy = vals.map((v, i) => [
+    (i / (vals.length - 1)) * W,
+    H - 6 - ((v - lo) / span) * (H - 14),
+  ]);
+  const line = xy.map(([x, y], i) => (i ? `L ${x.toFixed(1)} ${y.toFixed(1)}` : `M ${x.toFixed(1)} ${y.toFixed(1)}`)).join(" ");
+  return (
+    <div className="ar-trend">
+      <svg viewBox={`0 0 ${W} ${H}`} className="ar-trend__svg" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="ar-trend-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="currentColor" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d={`${line} L ${W} ${H} L 0 ${H} Z`} fill="url(#ar-trend-grad)" />
+        <path d={line} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      </svg>
+      {ends.length === 2 && (
+        <div className="ar-trend__axis"><span>{ends[0]}</span><span>{ends[1]}</span></div>
+      )}
     </div>
   );
 }
@@ -324,32 +375,28 @@ export default function AdReporting() {
             {/* Row 1 — the headline: return, cost per lead, click-through. */}
             <section className="ar-bento ar-bento--hero" aria-label="Headline ad performance">
               <div className="ar-card ar-card--hero">
-                <CardHead eyebrow="Return on ad spend" title="Ad performance" icon={Megaphone} />
-                <div className="ar-hero__figures">
-                  <div className="ar-hero__main">
-                    <span className="ar-hero__roas" style={roasTone ? { color: TONE_COLORS[roasTone] } : undefined}>{fmtX(totals.roas)}</span>
-                    {view.sparkline && <Sparkline points={view.sparkline} color={roasTone ? TONE_COLORS[roasTone] : "var(--accent)"} width={120} height={32} />}
-                  </div>
-                  <div className="ar-hero__side">
-                    <div><span className="ar-stat__l">Ad spend</span><span className="ar-stat__big">{fmtMoney(totals.spend, report.currency)}</span></div>
-                    <div><span className="ar-stat__l">Attributed revenue</span><span className="ar-stat__big">{fmtMoney(totals.revenue, report.currency)}</span></div>
-                    <div><span className="ar-stat__l">Leads</span><span className="ar-stat__big">{fmtNum(totals.leads)}</span></div>
-                  </div>
+                <CardHead eyebrow="Return on ad spend · Blended" title="Ad Performance" icon={Megaphone} />
+                <div className="ar-figures">
+                  <span className="ar-figure ar-figure--hero">{fmtX(totals.roas)}</span>
+                  <div><span className="ar-stat__l">Ad spend</span><span className="ar-stat__big">{fmtMoney(totals.spend, report.currency)}</span></div>
+                  <div><span className="ar-stat__l">Attributed revenue</span><span className="ar-stat__big">{fmtMoney(totals.revenue, report.currency)}</span></div>
+                  <div><span className="ar-stat__l">Leads</span><span className="ar-stat__big">{fmtNum(totals.leads)}</span></div>
                 </div>
-                <p className="ar-delta">
-                  {view.delta?.roasPct !== undefined
-                    ? <>{fmtSignedPct(view.delta.roasPct)} ROAS vs {monthLabel(view.delta.month)}</>
-                    : <span className="ar-delta--none">No earlier month to compare against</span>}
-                  {targets.roas ? <span className="ar-delta__target"> · target {fmtX(targets.roas)}</span> : null}
-                </p>
+                <div className="ar-card__foot">
+                  <p className={"ar-delta" + (roasTone ? " ar-delta--" + roasTone : "")}>
+                    {view.delta?.roasPct !== undefined
+                      ? <>{fmtSignedPct(view.delta.roasPct)} ROAS vs {monthLabel(view.delta.month)}</>
+                      : <span className="ar-delta--none">No earlier month to compare against</span>}
+                    {targets.roas ? <span className="ar-delta__target"> · target {fmtX(targets.roas)}</span> : null}
+                  </p>
+                  <AreaTrend points={view.sparkline} labels={(view.sparklineMonths || []).map(shortMonth)} />
+                </div>
               </div>
 
               <div className="ar-card">
-                <CardHead eyebrow={targets.cpa ? `Target ${fmtMoney(targets.cpa)}` : "No target set"} title="Cost per lead" icon={TrendingDown} />
-                <span className="ar-figure" style={cpaTone ? { color: TONE_COLORS[cpaTone] } : undefined}>
-                  {totals.cpa === null ? "n/a" : fmtMoney2(totals.cpa)}
-                </span>
-                <p className="ar-delta">
+                <CardHead eyebrow={targets.cpa ? `Target ${fmtMoney(targets.cpa)}` : "No target set"} title="Cost Per Lead" icon={TrendingDown} />
+                <span className="ar-figure">{totals.cpa === null ? "n/a" : fmtMoney2(totals.cpa)}</span>
+                <p className={"ar-delta" + (cpaTone ? " ar-delta--" + cpaTone : "")}>
                   {view.delta?.cpaPct !== undefined
                     ? <>{fmtSignedPct(view.delta.cpaPct)} vs {monthLabel(view.delta.month)}</>
                     : <span className="ar-delta--none">First month on record</span>}
@@ -358,10 +405,14 @@ export default function AdReporting() {
                   {view.campaigns.slice(0, 5).map((c) => {
                     const worst = Math.max(...view.campaigns.map((x) => x.cpa ?? 0), 1);
                     const h = c.cpa === null ? 4 : Math.max((c.cpa / worst) * 46, 4);
-                    const tone = toneAgainstTarget(c.cpa, targets.cpa, { lowerIsBetter: true });
+                    // The design picks out the campaigns beating the target in the
+                    // accent and leaves the rest in the surface ramp, rather than
+                    // painting every bar its own tone -- five colours in a 64px
+                    // strip is noise, and the figure above already carries the verdict.
+                    const good = toneAgainstTarget(c.cpa, targets.cpa, { lowerIsBetter: true }) === "ok";
                     return (
                       <div className="ar-minibars__col" key={c.id} title={`${c.name} · ${c.cpa === null ? "n/a" : fmtMoney(c.cpa)} per lead`}>
-                        <div className="ar-minibars__bar" style={{ height: h, background: tone ? TONE_COLORS[tone] : "var(--border-soft)" }} />
+                        <div className={"ar-minibars__bar" + (good ? " ar-minibars__bar--on" : "")} style={{ height: h }} />
                         <span className="ar-minibars__lbl">{c.name.split("—").slice(-1)[0].trim().split(" ")[0]}</span>
                       </div>
                     );
@@ -370,8 +421,8 @@ export default function AdReporting() {
               </div>
 
               <div className="ar-card">
-                <CardHead eyebrow={targets.ctr ? `Benchmark ${fmtPct(targets.ctr, 1)}` : "No benchmark set"} title="Click-through rate" icon={MousePointerClick} />
-                <span className="ar-figure" style={ctrTone ? { color: TONE_COLORS[ctrTone] } : undefined}>{fmtPct(totals.ctr)}</span>
+                <CardHead eyebrow={targets.ctr ? `Benchmark ${fmtPct(targets.ctr, 1)}` : "No benchmark set"} title="Click-Through Rate" icon={MousePointerClick} />
+                <span className="ar-figure">{fmtPct(totals.ctr)}</span>
                 <p className="ar-delta">{fmtNum(totals.clicks)} clicks from {fmtNum(totals.impressions)} impressions</p>
                 <div className="ar-ctr-list">
                   {view.campaigns.slice(0, 4).map((c) => (
@@ -387,17 +438,15 @@ export default function AdReporting() {
             {/* Row 2 — where the money went, what worked, and the funnel. */}
             <section className="ar-bento ar-bento--three" aria-label="Channel mix and funnel">
               <div className="ar-card">
-                <CardHead eyebrow={view.platform === ALL_PLATFORMS ? "Platform budget split" : "Campaign budget split"} title="Spend allocation" icon={Target} />
+                <CardHead eyebrow={view.platform === ALL_PLATFORMS ? "Platform budget split" : "Campaign budget split"} title="Spend Allocation" icon={Target} />
                 <div className="ar-split">
                   <SplitRing split={view.split} />
                   <div className="ar-split__legend">
                     {view.split.length === 0 && <span className="ar-delta--none">No spend recorded</span>}
                     {view.split.map((s, i) => (
-                      <div className="ar-split__row" key={s.key}>
-                        <span className="ar-split__dot" style={{ background: SPLIT_TONES[i % SPLIT_TONES.length] }} />
-                        <span className="ar-split__label">{s.label}</span>
-                        <span className="ar-split__value">{fmtMoney(s.spend, report.currency)}</span>
-                      </div>
+                      <span className={"ar-split__row" + (i === 0 ? " ar-split__row--lead" : "")} key={s.key}>
+                        {s.label} · {fmtMoney(s.spend, report.currency)}
+                      </span>
                     ))}
                   </div>
                 </div>
@@ -418,7 +467,7 @@ export default function AdReporting() {
               </div>
 
               <div className="ar-card">
-                <CardHead eyebrow="Impression to enquiry" title="Conversion funnel" icon={Search} />
+                <CardHead eyebrow="Impression to enquiry" title="Conversion Funnel" icon={Search} />
                 <FunnelBars funnel={view.funnel} />
               </div>
             </section>
@@ -426,7 +475,7 @@ export default function AdReporting() {
             {/* Row 3 — campaigns, and (internally) what to do about them. */}
             <section className={"ar-bento " + (clientView ? "ar-bento--one" : "ar-bento--split")} aria-label="Campaign breakdown">
               <div className="ar-card">
-                <CardHead eyebrow="Select a campaign for its detail" title="Campaign breakdown"
+                <CardHead eyebrow="Select a campaign for its detail" title="Campaign Breakdown"
                   actions={view.campaigns.length > 4 ? (
                     <input className="pg-input ar-search" value={search} onChange={(e) => setSearch(e.target.value)}
                       placeholder="Filter campaigns…" aria-label="Filter campaigns" />
@@ -457,7 +506,7 @@ export default function AdReporting() {
               {/* Internal only: the consultant's read on the month. */}
               {!clientView && (
                 <div className="ar-card">
-                  <CardHead eyebrow="Consultant notes" title="Key takeaways" />
+                  <CardHead eyebrow="Consultant notes" title="Key Takeaways" />
                   {report.notes.length === 0
                     ? <div className="pg-empty">No notes for this month yet — add them with “Edit figures”.</div>
                     : (
@@ -476,7 +525,7 @@ export default function AdReporting() {
 
             {/* Row 4 — the ads themselves, as the client sees them. */}
             <section className="ar-card ar-running" aria-label="Running ads">
-              <CardHead eyebrow="Live creatives and copy" title="Running ads"
+              <CardHead eyebrow="Live creatives and copy" title="Running Ads"
                 actions={<span className="ar-count">{view.ads.length} live</span>} />
               {view.ads.length === 0
                 ? <div className="pg-empty">No creatives recorded for this month.</div>

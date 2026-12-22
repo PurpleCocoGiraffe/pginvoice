@@ -276,6 +276,15 @@ export function roasSparkline(report, totals) {
   return series.filter((v) => v !== null).length >= 2 ? series : null;
 }
 
+// The months behind roasSparkline's points: same order, same rule, index for
+// index (nulls included), so the trend can name its own ends without the
+// component redoing the filtering and drifting out of step with it.
+export function roasSparklineMonths(report) {
+  const months = report.history.filter((h) => h.month <= report.month).map((h) => h.month);
+  const last = report.history.filter((h) => h.month === report.month).length > 0;
+  return last ? months : [...months, report.month];
+}
+
 // The whole view for one tab, in one call -- so the component does no maths.
 export function buildAdView(report, platform) {
   const tab = platform || ALL_PLATFORMS;
@@ -297,6 +306,7 @@ export function buildAdView(report, platform) {
     top: topAd(ads),
     delta: deltaVsPrevious(report, tab, totals),
     sparkline: roasSparkline(report, totals),
+    sparklineMonths: roasSparkline(report, totals) ? roasSparklineMonths(report) : null,
     targets: report.targets || {},
     accountCount: new Set(campaigns.map((c) => c.platform)).size,
     isEmpty: campaigns.length === 0 && ads.length === 0,
