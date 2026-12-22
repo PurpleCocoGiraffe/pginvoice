@@ -48,9 +48,14 @@ export const CLIENT_GOALS_MANUAL_KEY = "pg-client-goals-v1";
 // one browser, until the GA4 / Search Console connection is settled and these
 // move to a shared table.
 export const WEB_ANALYTICS_MANUAL_KEY = "pg-web-analytics-v1";
+// WIP Meetings workspaces per client (action items, the meeting/email record
+// stream, talking points). localStorage, same arrangement as the two keys
+// above and for the same reason: no table yet. See wipMeetingsSource.js --
+// these are team records and belong in Postgres once the shape settles.
+export const WIP_MEETINGS_KEY = "pg-wip-meetings-v1";
 // Supabase user id the cached data above belongs to (see cacheOwner.js). Not itself cleared.
 export const CACHE_OWNER_KEY = "pg-cache-owner";
 // localStorage keys holding a signed-in user's data (or filters over it), cleared when a
 // different user signs in or on sign-out. Deliberately NOT listed (kept per device):
 // THEME_KEY, COLLAPSE_KEY, and supabase-js's own "sb-*" auth session keys. Any new data-bearing key must be added here.
-export const USER_DATA_LOCAL_KEYS = [NAMEMAP_KEY, VIEWSTATE_KEY, PERF_NOTES_KEY, WAGES_PREFS_KEY, AD_REPORT_MANUAL_KEY, CLIENT_GOALS_MANUAL_KEY, WEB_ANALYTICS_MANUAL_KEY];
+export const USER_DATA_LOCAL_KEYS = [NAMEMAP_KEY, VIEWSTATE_KEY, PERF_NOTES_KEY, WAGES_PREFS_KEY, AD_REPORT_MANUAL_KEY, CLIENT_GOALS_MANUAL_KEY, WEB_ANALYTICS_MANUAL_KEY, WIP_MEETINGS_KEY];

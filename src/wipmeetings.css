@@ -1,0 +1,277 @@
+/* WIP Meetings — prefix `wip-`.
+ *
+ * Fourth module on the Material 3 system in m3.css (the root carries `pg-m3`),
+ * so Ad Reporting, Client Goals, Website Analytics and this are one family
+ * rather than four transplants. Depth comes from the surface levels, not from
+ * a border: cards are borderless app-wide here and lift with --shadow-sm.
+ *
+ * Type, as in the siblings: Space Grotesk 600 (--m3-display) for the page
+ * title only; card titles Geist 15/22 600; Space Mono (--m3-mono) for machine
+ * text (durations, counts, dates, owners); tabular-nums on every figure.
+ *
+ * Its eyebrows are the UPPERCASE letter-spaced kicker Website Analytics uses,
+ * not Ad Reporting's sentence case -- this mockup draws them the same way that
+ * one does, and the two sit next to each other under Client Reporting.
+ *
+ * .wip-root paints no background, so the app-wide aurora shows through.
+ */
+
+.wip-root {
+  font-family: var(--m3-body); color: var(--m3-ink);
+  /* The soft primary wash the design uses for chips, selected rows and the
+     ClickUp pill (its own `primary/15` and `primary/20`). It must be built
+     with color-mix, never a hex alpha suffix: every tone here is a var(), and
+     `var(--m3-primary)26` parses as nothing and renders as no background at
+     all -- the same trap Ad Reporting's ring halo fell into.
+     --m3-primary-c is NOT this colour. It is a saturated tone in both themes
+     (#947DFF dark, #7757FA light), so using it as a background under
+     --m3-primary text leaves the text almost invisible. */
+  --wip-tint: color-mix(in srgb, var(--m3-primary) 16%, transparent);
+  --wip-tint-on: color-mix(in srgb, var(--m3-primary) 22%, transparent);
+}
+.wip-root .pg-app-header__title {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  font-family: var(--m3-display); font-size: 24px; line-height: 30px; font-weight: 600; letter-spacing: -0.25px;
+}
+.wip-root .pg-eyebrow { font-family: var(--m3-body); font-weight: 500; letter-spacing: 0.2px; color: var(--m3-primary); }
+.wip-root .pg-app-header__sub { font-family: var(--m3-body); color: var(--m3-ink-dim); }
+.wip-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+
+.wip-chip {
+  display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 9999px;
+  background: var(--wip-tint); color: var(--m3-primary);
+  font-family: var(--m3-body); font-size: 12px; line-height: 16px; font-weight: 600;
+  font-variant-numeric: tabular-nums; white-space: nowrap; text-transform: capitalize;
+}
+
+.wip-banner-note { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.wip-banner-x {
+  flex: none; border: 0; background: transparent; cursor: pointer; padding: 2px 6px;
+  color: inherit; font: inherit; font-weight: 600; text-decoration: underline;
+}
+
+/* ---- cards ---------------------------------------------------------------- */
+.wip-card {
+  display: flex; flex-direction: column; gap: 14px; min-width: 0;
+  padding: 20px; border-radius: var(--m3-r-lg, 20px);
+  background: var(--m3-low); box-shadow: var(--shadow-sm);
+}
+.wip-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.wip-card__heading { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wip-card__eyebrow {
+  font-family: var(--m3-body); font-size: 12px; line-height: 16px; font-weight: 500;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--m3-ink-faint);
+}
+.wip-card__title {
+  margin: 0; font-family: var(--m3-body); font-size: 15px; line-height: 22px; font-weight: 600; color: var(--m3-ink);
+}
+
+.wip-mono {
+  font-family: var(--m3-mono); font-size: 12px; line-height: 16px;
+  font-variant-numeric: tabular-nums; color: var(--m3-ink-faint); white-space: nowrap;
+}
+.wip-mono--accent { color: var(--m3-primary); }
+.wip-empty { margin: 0; font-size: 13px; line-height: 18px; color: var(--m3-ink-faint); }
+.wip-note { margin: 0; font-size: 13px; line-height: 18px; color: var(--m3-ink-dim); }
+
+/* ---- focus strip ---------------------------------------------------------- */
+.wip-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; align-items: stretch; }
+/* The three strip cards hold different amounts of text, so their innards are
+   spread rather than stacked: the footer line sits on the bottom edge in all
+   three and the row reads as one band. */
+.wip-strip > .wip-card { justify-content: space-between; }
+
+.wip-recap { margin: 0; font-size: 14px; line-height: 20px; color: var(--m3-ink); }
+.wip-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.wip-tag {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 9999px;
+  background: var(--m3-mid); color: var(--m3-ink-dim);
+  font-family: var(--m3-mono); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums;
+}
+.wip-tag--accent { color: var(--m3-primary); }
+
+/* The velocity bar: one segment per priority, widths from the derived shares.
+   A thin gap between segments keeps two adjacent tones legible without a
+   border, which would be the only hairline on the page. */
+.wip-bar {
+  display: flex; gap: 2px; height: 12px; padding: 2px; border-radius: 9999px;
+  background: var(--m3-high); overflow: hidden;
+}
+.wip-bar__seg { display: block; height: 100%; border-radius: 9999px; }
+.wip-bar__empty { display: block; width: 100%; height: 100%; border-radius: 9999px; background: var(--m3-mid); }
+.wip-bar__keys { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.wip-bar__key {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--m3-mono); font-size: 12px; line-height: 16px;
+  font-variant-numeric: tabular-nums; color: var(--m3-ink-faint);
+}
+.wip-bar__key i, .wip-lane__name i { width: 8px; height: 8px; border-radius: 9999px; flex: none; }
+
+/* Talking points. The numbers are the list index, so removing one renumbers
+   the rest rather than leaving a gap. */
+.wip-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.wip-points li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wip-points__n {
+  font-family: var(--m3-mono); font-size: 12px; line-height: 16px;
+  font-variant-numeric: tabular-nums; color: var(--m3-primary); flex: none;
+}
+.wip-points__t {
+  font-size: 13px; line-height: 18px; color: var(--m3-ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.wip-x {
+  margin-left: auto; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; padding: 0; border: 0; border-radius: 9999px;
+  background: transparent; color: var(--m3-ink-faint); cursor: pointer;
+  opacity: 0; transition: opacity var(--dur-pop) var(--ease), color var(--dur-pop) var(--ease);
+}
+.wip-points li:hover .wip-x, .wip-x:focus-visible { opacity: 1; }
+.wip-x:hover { color: var(--m3-error); }
+
+/* ---- the add row ---------------------------------------------------------- */
+.wip-add { display: flex; align-items: center; gap: 6px; }
+.wip-add input {
+  flex: 1; min-width: 0; border: 0; border-radius: 9999px; padding: 6px 14px;
+  background: var(--m3-mid); color: var(--m3-ink);
+  font-family: var(--m3-body); font-size: 13px; line-height: 18px;
+}
+.wip-add input::placeholder { color: var(--m3-ink-faint); }
+.wip-add input:focus { outline: 2px solid var(--m3-primary); outline-offset: -1px; }
+.wip-add__btn, .wip-add__save {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; cursor: pointer; border-radius: 9999px;
+  background: var(--wip-tint); color: var(--m3-primary);
+  font-family: var(--m3-body); font-size: 12px; line-height: 16px; font-weight: 600;
+  transition: opacity var(--dur-pop) var(--ease);
+}
+.wip-add__btn { width: 28px; height: 28px; }
+.wip-add__save { padding: 6px 14px; background: var(--m3-primary); color: var(--m3-on-primary); }
+.wip-add__btn:disabled, .wip-add__save:disabled { opacity: 0.45; cursor: default; }
+
+/* ---- split workspace ------------------------------------------------------ */
+.wip-split { display: grid; grid-template-columns: 7fr 5fr; gap: 16px; margin-top: 16px; align-items: start; }
+.wip-lanes, .wip-archive { gap: 16px; }
+
+.wip-lane { display: flex; flex-direction: column; gap: 8px; }
+.wip-lane__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wip-lane__name {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 13px; line-height: 18px; font-weight: 600; color: var(--m3-ink);
+}
+
+.wip-item {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 14px; border-radius: var(--m3-r-md, 14px); background: var(--m3-mid);
+}
+.wip-item__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.wip-item__id { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 260px; }
+.wip-item__name { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.wip-item__name h3 {
+  margin: 0; font-family: var(--m3-body); font-size: 13px; line-height: 18px; font-weight: 600; color: var(--m3-ink);
+}
+.wip-item__acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
+
+.wip-ring { width: 28px; height: 28px; flex: none; transform: rotate(-90deg); }
+.wip-ring__track { stroke: var(--m3-high); }
+
+.wip-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px;
+  border: 0; border-radius: 9999px; cursor: pointer;
+  background: var(--m3-low); color: var(--m3-primary);
+  font-family: var(--m3-body); font-size: 12px; line-height: 16px; font-weight: 500;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  transition: background var(--dur-pop) var(--ease);
+}
+.wip-pill:hover { background: var(--m3-high); }
+.wip-pill--on { background: var(--wip-tint); font-family: var(--m3-mono); font-weight: 400; }
+.wip-pill:focus-visible { outline: 2px solid var(--m3-primary); outline-offset: 2px; }
+
+.wip-notes { display: flex; flex-direction: column; gap: 4px; }
+.wip-note-row {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  padding: 5px 10px; border-radius: var(--m3-r-sm, 8px); background: var(--m3-low);
+}
+.wip-note-row p { margin: 0; font-size: 13px; line-height: 18px; color: var(--m3-ink); }
+.wip-note-row .wip-mono { flex: none; }
+.wip-note-who { font-weight: 600; color: var(--m3-primary); }
+
+/* ---- unified archive ------------------------------------------------------ */
+.wip-reader {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 14px; border-radius: var(--m3-r-md, 14px); background: var(--m3-mid);
+}
+.wip-reader__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.wip-reader__title {
+  margin: 0; font-family: var(--m3-body); font-size: 15px; line-height: 22px; font-weight: 600; color: var(--m3-ink);
+}
+.wip-reader__sum { margin: 0; font-size: 13px; line-height: 18px; color: var(--m3-ink-dim); }
+.wip-decisions { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; }
+.wip-decisions li { font-size: 13px; line-height: 18px; color: var(--m3-ink); }
+.wip-decisions li::marker { color: var(--m3-primary); }
+.wip-line {
+  margin: 0; padding: 5px 10px; border-radius: var(--m3-r-sm, 8px);
+  background: var(--m3-low); font-size: 13px; line-height: 18px; color: var(--m3-ink-dim);
+}
+.wip-line__who { font-weight: 600; color: var(--m3-ink); }
+
+.wip-transcript { font-size: 13px; line-height: 18px; }
+.wip-transcript summary { cursor: pointer; color: var(--m3-primary); font-weight: 500; }
+.wip-transcript pre {
+  margin: 8px 0 0; padding: 10px; max-height: 240px; overflow: auto;
+  border-radius: var(--m3-r-sm, 8px); background: var(--m3-lowest); color: var(--m3-ink-dim);
+  font-family: var(--m3-mono); font-size: 12px; line-height: 17px; white-space: pre-wrap; word-break: break-word;
+}
+
+.wip-stream { display: flex; flex-direction: column; gap: 4px; }
+.wip-stream__row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+  padding: 9px 12px; border: 0; border-radius: var(--m3-r-md, 14px); cursor: pointer; text-align: left;
+  background: var(--m3-mid); color: var(--m3-ink);
+  transition: background var(--dur-pop) var(--ease);
+}
+.wip-stream__row:hover { background: var(--m3-high); }
+.wip-stream__row--on { background: var(--wip-tint-on); }
+.wip-stream__row--on .wip-stream__t { color: var(--m3-primary); font-weight: 600; }
+.wip-stream__row:focus-visible { outline: 2px solid var(--m3-primary); outline-offset: 2px; }
+.wip-stream__l { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.wip-stream__l svg { color: var(--m3-primary); flex: none; }
+.wip-stream__t {
+  font-size: 13px; line-height: 18px; font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ---- segmented tabs -------------------------------------------------------
+   Same override Ad Reporting and Website Analytics need: TabStrip measures an
+   underline and sets the ink's top/height INLINE, and nothing but !important
+   beats an inline style. */
+.wip-root .wip-tabs {
+  display: inline-flex; gap: 0; padding: 3px; margin-top: 0;
+  background: var(--m3-mid); border-bottom: 0; border-radius: 9999px;
+}
+.wip-root .wip-tabs .pg-tab {
+  position: relative; z-index: 1; padding: 5px 13px;
+  border-bottom: 0; border-radius: 9999px; color: var(--m3-ink-dim);
+  font-family: var(--m3-body); font-size: 13px; line-height: 18px; font-weight: 500;
+  transition: color var(--dur-nav) var(--ease);
+}
+.wip-root .wip-tabs .pg-tab:hover { color: var(--m3-ink); }
+.wip-root .wip-tabs .pg-tab--active { color: var(--m3-on-primary); font-weight: 600; }
+.wip-root .wip-tabs .pg-tab:focus-visible { outline: 2px solid var(--m3-primary); outline-offset: 2px; }
+.wip-root .wip-tabs .pg-tabs__ink {
+  top: 3px !important; height: auto !important; bottom: 3px;
+  background: var(--m3-primary); border-radius: 9999px;
+}
+
+/* ---- narrower ------------------------------------------------------------- */
+@media (max-width: 1100px) {
+  .wip-split { grid-template-columns: 1fr; }
+  .wip-strip { grid-template-columns: 1fr 1fr; }
+  .wip-strip > .wip-card:last-child { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .wip-strip { grid-template-columns: 1fr; }
+  .wip-strip > .wip-card:last-child { grid-column: auto; }
+  .wip-item__acts { width: 100%; }
+  /* The remove button has no hover on a touch screen, so it stays put. */
+  .wip-x { opacity: 1; }
+}
