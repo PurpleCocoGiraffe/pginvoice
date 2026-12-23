@@ -301,19 +301,19 @@ export default function ClientGoals() {
             </p>
           </div>
           <div className="pg-app-header__actions">
-            <button type="button" className="pg-btn pg-btn--ghost" onClick={() => setClientView((v) => !v)}
+            <button type="button" className="pg-btn-ghost" onClick={() => setClientView((v) => !v)}
               aria-pressed={clientView}>
               {clientView ? <EyeOff size={15} /> : <Eye size={15} />}
               {clientView ? "Internal view" : "View as client"}
             </button>
             {!clientView && (
-              <button type="button" className="pg-btn pg-btn--ghost" onClick={() => { setSaveError(null); setEditing(true); }}
+              <button type="button" className="pg-btn-ghost" onClick={() => { setSaveError(null); setEditing(true); }}
                 disabled={!client || !month || loading || notDeployed}>
                 {source ? <Pencil size={15} /> : <Plus size={15} />}
                 {source === GOAL_SOURCE_PLACEHOLDER || !source ? "Set goals" : "Edit goals"}
               </button>
             )}
-            <button type="button" className="pg-btn pg-btn--primary" onClick={copyWip} disabled={!view}>
+            <button type="button" className="pg-btn" onClick={copyWip} disabled={!view}>
               {copied ? <ClipboardCheck size={15} /> : <Zap size={15} />}
               {copied ? "WIP note copied" : "Prep WIP"}
             </button>
@@ -324,7 +324,7 @@ export default function ClientGoals() {
           <div className="pg-banner-warn">
             Couldn't load goals — {loadError}. This is a failed read, not an empty month:
             nothing has been changed.{" "}
-            <button type="button" className="pg-btn pg-btn--ghost cg-retry" onClick={() => setReloadKey((k) => k + 1)}>Try again</button>
+            <button type="button" className="pg-btn-ghost cg-retry" onClick={() => setReloadKey((k) => k + 1)}>Try again</button>
           </div>
         )}
 
@@ -369,11 +369,11 @@ export default function ClientGoals() {
               delivered against them — everything else on this page is worked out from those two lists.
             </p>
             <div className="cg-blank__actions">
-              <button type="button" className="pg-btn pg-btn--primary" onClick={() => { setSaveError(null); setEditing(true); }}>
+              <button type="button" className="pg-btn" onClick={() => { setSaveError(null); setEditing(true); }}>
                 <Plus size={15} /> Set this month's goals
               </button>
               {!isPlaceholderClient(client) && (
-                <button type="button" className="pg-btn pg-btn--ghost"
+                <button type="button" className="pg-btn-ghost"
                   onClick={() => {
                     setLoaded({ report: templateFromPlaceholder(client, month, view.engagement), source: null });
                     setSaveError(null);
