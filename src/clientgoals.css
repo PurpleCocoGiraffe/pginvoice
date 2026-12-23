@@ -290,7 +290,6 @@
 }
 .cg-ed__error { margin: 0 20px 12px; }
 .cg-ed__spacer { flex: 1; }
-.cg-ed__delete { color: var(--danger, #e5484d); }
 
 /* The honest empty month: not an error, and not a blank page either. */
 .cg-blank {

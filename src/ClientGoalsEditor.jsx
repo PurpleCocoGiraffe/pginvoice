@@ -193,7 +193,7 @@ export default function ClientGoalsEditor({
                   </div>
                 );
               })}
-              <button type="button" className="pg-btn pg-btn--ghost"
+              <button type="button" className="pg-btn-ghost"
                 onClick={() => setDraft((d) => ({ ...d, targets: [...d.targets, blankTarget()] }))}>
                 <Plus size={15} /> Add target
               </button>
@@ -237,7 +237,7 @@ export default function ClientGoalsEditor({
                   </div>
                 </div>
               ))}
-              <button type="button" className="pg-btn pg-btn--ghost"
+              <button type="button" className="pg-btn-ghost"
                 onClick={() => setDraft((d) => ({ ...d, activities: [...d.activities, blankActivity()] }))}>
                 <Plus size={15} /> Add activity
               </button>
@@ -249,13 +249,13 @@ export default function ClientGoalsEditor({
 
         <div className="ar-ed__foot">
           {isStored && (
-            <button type="button" className="pg-btn pg-btn--ghost cg-ed__delete" onClick={onDelete} disabled={saving}>
+            <button type="button" className="pg-btn-ghost pg-btn-ghost--danger" onClick={onDelete} disabled={saving}>
               <Trash2 size={15} /> Delete month
             </button>
           )}
           <span className="cg-ed__spacer" />
-          <button type="button" className="pg-btn pg-btn--ghost" onClick={onClose} disabled={saving}>Cancel</button>
-          <button type="button" className="pg-btn pg-btn--primary" onClick={() => onSave(draft)} disabled={saving}>
+          <button type="button" className="pg-btn-ghost" onClick={onClose} disabled={saving}>Cancel</button>
+          <button type="button" className="pg-btn" onClick={() => onSave(draft)} disabled={saving}>
             {saving ? "Saving…" : "Save goals"}
           </button>
         </div>
