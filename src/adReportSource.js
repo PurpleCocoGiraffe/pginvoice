@@ -21,8 +21,8 @@
 // whether it pins that month for good, or is superseded the next time the figures move.
 
 import { AD_REPORT_MANUAL_KEY } from "./storageKeys.js";
-import { fetchAdsAccounts, fetchAdsClientMonths, fetchAdsMonth, fetchAdsSyncMeta, isMissingAdsTables } from "./adsMirrorSync.js";
-import { buildMirrorReport, unmappedAccounts } from "./adsMirrorData.js";
+import { fetchAdsAccounts, fetchAdsClientMonths, fetchAdsGallery, fetchAdsMonth, fetchAdsSyncMeta, isMissingAdsTables } from "./adsMirrorSync.js";
+import { buildGalleryAds, buildMirrorReport, unmappedAccounts } from "./adsMirrorData.js";
 import { normalizeReport, emptyReport } from "./adReportData.js";
 import { PLACEHOLDER_REPORTS, PLACEHOLDER_CLIENTS } from "./adReportPlaceholder.js";
 
@@ -96,6 +96,29 @@ export function adsLastSynced() {
 
 export function unmappedAdAccounts() {
   return unmappedAccounts(catalogue.accounts);
+}
+
+// ---- running ads ------------------------------------------------------------
+//
+// The gallery is NOT part of the month report, and is loaded separately on purpose: its
+// figures are a rolling last-30-day window, which matches no calendar month. Folding it
+// into loadAdReport would put a 30-day number next to a monthly one under one heading.
+//
+// Meta only -- Google has no ad-level table at all and LinkedIn is not synced -- so a
+// client with Google alone gets no cards rather than empty ones, and the module says why.
+export async function loadRunningAds(client) {
+  if (!client) return { ads: [], mode: "traffic", error: null, missing: false };
+  if (!catalogue.loaded || catalogue.missing) {
+    return { ads: [], mode: "traffic", error: null, missing: catalogue.missing };
+  }
+  try {
+    const rows = await fetchAdsGallery(catalogue.accounts, client);
+    return { ...buildGalleryAds(rows), error: null, missing: false };
+  } catch (e) {
+    // A read that failed must never look like "this client has no ads running".
+    if (isMissingAdsTables(e)) return { ads: [], mode: "traffic", error: null, missing: true };
+    return { ads: [], mode: "traffic", error: e?.message || "Couldn't read the running ads.", missing: false };
+  }
 }
 
 async function loadExternal(client, month) {

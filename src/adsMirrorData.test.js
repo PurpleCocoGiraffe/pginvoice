@@ -1,8 +1,24 @@
 import { describe, it, expect } from "vitest";
 import {
-  monthOf, daysInMonth, sumBy, campaignKey, coverageOf,
-  campaignsFrom, adsFrom, historyFrom, buildMirrorReport,
-  mappedClients, unmappedAccounts, monthsFrom, isLiveAccount,
+  monthOf,
+  daysInMonth,
+  sumBy,
+  campaignKey,
+  coverageOf,
+  campaignsFrom,
+  adsFrom,
+  historyFrom,
+  buildMirrorReport,
+  mappedClients,
+  unmappedAccounts,
+  monthsFrom,
+  isLiveAccount,
+  ctaLabel,
+  galleryAdLink,
+  galleryMetricMode,
+  costPerLeadOf,
+  needsRefresh,
+  buildGalleryAds,
 } from "./adsMirrorData.js";
 import { normalizeReport, deriveTotals, buildAdView } from "./adReportData.js";
 
@@ -317,5 +333,96 @@ describe("monthsFrom", () => {
 
   it("is empty for no rows", () => {
     expect(monthsFrom([])).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Running ads gallery
+// ---------------------------------------------------------------------------
+describe("gallery", () => {
+  const row = (over = {}) => ({
+    platform: "Meta", ad_id: "a1", external_account_id: "acct1",
+    ad_name: "Ad", headline: "Head", cta_type: "GET_QUOTE",
+    preview_link: "https://fb.me/p", spend: "10", impressions: "100", clicks: "5",
+    ctr_pct: "5", leads: "2", cost_per_lead: "5", ...over,
+  });
+
+  it("labels known CTA types and title-cases unknown ones", () => {
+    expect(ctaLabel("GET_QUOTE")).toBe("Get quote");
+    expect(ctaLabel("BOOK_TRAVEL")).toBe("Book now"); // Meta's token, not the label
+    expect(ctaLabel("SOME_NEW_ACTION")).toBe("Some new action");
+    expect(ctaLabel(null)).toBe(null);
+    expect(ctaLabel("")).toBe(null);
+  });
+
+  it("falls back preview -> instagram -> facebook, and null when none", () => {
+    expect(galleryAdLink(row())).toBe("https://fb.me/p");
+    expect(galleryAdLink(row({ preview_link: null, instagram_post_link: "https://ig/1" }))).toBe("https://ig/1");
+    expect(galleryAdLink(row({ preview_link: null, instagram_post_link: null, facebook_post_link: "https://fb/1" }))).toBe("https://fb/1");
+    expect(galleryAdLink(row({ preview_link: null, instagram_post_link: null, facebook_post_link: null }))).toBe(null);
+  });
+
+  it("picks the metric pair across the whole set, not per card", () => {
+    // One ad with leads is enough: every card then carries the leads columns, and the
+    // ads without leads print n/a rather than the grid changing shape mid-row.
+    expect(galleryMetricMode([row({ leads: null }), row({ ad_id: "a2", leads: "3" })])).toBe("leads");
+    // Sidewood's case: no lead campaigns at all anywhere in the account.
+    expect(galleryMetricMode([row({ leads: null }), row({ ad_id: "a2", leads: null })])).toBe("traffic");
+    expect(galleryMetricMode([])).toBe("traffic");
+  });
+
+  it("treats zero leads as no leads for the mode, but keeps the figure", () => {
+    expect(galleryMetricMode([row({ leads: "0" })])).toBe("traffic");
+    expect(buildGalleryAds([row({ leads: "0" })]).ads[0].leads).toBe(0);
+  });
+
+  it("derives cost per lead only when the source has none, never dividing by zero", () => {
+    expect(costPerLeadOf(row({ cost_per_lead: "7.5" }))).toBe(7.5);
+    expect(costPerLeadOf(row({ cost_per_lead: null, spend: "10", leads: "4" }))).toBe(2.5);
+    expect(costPerLeadOf(row({ cost_per_lead: null, spend: "10", leads: "0" }))).toBe(null);
+    expect(costPerLeadOf(row({ cost_per_lead: null, spend: null, leads: "4" }))).toBe(null);
+  });
+
+  it("never fires Needs refresh on a null trend", () => {
+    // Null for every ad today: the feed began 16 Dec 2026, so there are not yet 14 days
+    // to compare. No data must not become bad news.
+    expect(needsRefresh(row({ ctr_change_7d_pct: null }))).toBe(false);
+    expect(needsRefresh(row({ ctr_change_7d_pct: "-29.9" }))).toBe(false);
+    expect(needsRefresh(row({ ctr_change_7d_pct: "-30" }))).toBe(true);
+    expect(needsRefresh(row({ ctr_change_7d_pct: "-55" }))).toBe(true);
+    expect(needsRefresh(row({ ctr_change_7d_pct: "12" }))).toBe(false);
+  });
+
+  it("orders by spend, biggest first, with a stable tie-break", () => {
+    const { ads } = buildGalleryAds([
+      row({ ad_id: "low", spend: "5" }),
+      row({ ad_id: "high", spend: "500" }),
+      row({ ad_id: "none", spend: null }),
+      row({ ad_id: "aaa", spend: "5" }),
+    ]);
+    expect(ads.map((a) => a.adId)).toEqual(["high", "aaa", "low", "none"]);
+  });
+
+  it("keeps a missing creative field null rather than inventing copy", () => {
+    const [ad] = buildGalleryAds([row({ headline: null, cta_type: null, primary_text: null })]).ads;
+    expect(ad.headline).toBe(null);
+    expect(ad.cta).toBe(null);
+    expect(ad.body).toBe(null);
+  });
+
+  it("leaves imageUrl null while the sync is manual", () => {
+    // The mirror holds no image URL on purpose -- an expiring Meta CDN link copied by
+    // hand 404s within the week. A card with no image renders without one.
+    const [ad] = buildGalleryAds([row()]).ads;
+    expect(ad.imageUrl).toBe(null);
+  });
+
+  it("gives each ad an id unique across accounts and platforms", () => {
+    const { ads } = buildGalleryAds([
+      row({ ad_id: "same", external_account_id: "acctA" }),
+      row({ ad_id: "same", external_account_id: "acctB", platform: "Meta" }),
+    ]);
+    expect(ads[0].id).toBe(ads[1].id); // same platform+ad_id IS the same ad
+    expect(new Set(buildGalleryAds([row({ ad_id: "x" }), row({ ad_id: "y" })]).ads.map((a) => a.id)).size).toBe(2);
   });
 });

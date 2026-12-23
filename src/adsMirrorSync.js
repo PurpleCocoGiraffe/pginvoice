@@ -45,7 +45,7 @@ export function isMissingAdsTables(error) {
   const code = error.code || "";
   const msg = `${error.message || ""} ${error.details || ""} ${error.hint || ""}`;
   if (code === "42P01") return true; // undefined_table
-  return /pginvoice_ads_(accounts|daily|creatives|sync_meta)/.test(msg)
+  return /pginvoice_ads_(accounts|daily|creatives|sync_meta|gallery)/.test(msg)
     && /does not exist|not find the table|schema cache/i.test(msg);
 }
 
@@ -159,4 +159,25 @@ export async function fetchAdsMonthsForClient(accounts, client) {
     if (r.date) months.add(r.date.slice(0, 7));
   }
   return [...months].sort().reverse();
+}
+
+// Every Meta ad currently running for one client, with its last-30-day figures
+// (pginvoice_ads_gallery, supabase-migrations/20261223b_ads_gallery.sql). Keyed by account
+// and NOT by month on purpose: the window is a rolling 30 days, so there is no month to
+// filter by, and the module labels it as such rather than implying it matches the month
+// picker.
+export async function fetchAdsGallery(accounts, client) {
+  const mine = accountsForClient(accounts, client);
+  if (!mine.length) return [];
+  const ids = [...new Set(mine.map((a) => a.external_account_id))];
+  const pairs = new Set(mine.map((a) => `${a.platform}:${a.external_account_id}`));
+  const rows = await fetchAllRows(() => supabase
+    .from("pginvoice_ads_gallery")
+    .select("platform, external_account_id, ad_id, account_name, campaign_id, campaign, adset_name, ad_name, headline, primary_text, image_url, cta_type, status, preview_link, facebook_post_link, instagram_post_link, last_active, impressions, clicks, link_clicks, landing_page_views, leads, spend, ctr_pct, cost_per_lead, cpc, ctr_change_7d_pct, synced_at")
+    .in("external_account_id", ids)
+    .order("spend", { ascending: false, nullsFirst: false }));
+  // Platform re-checked here for the same reason as fetchAdsMonth: two platforms could in
+  // principle issue the same account id, and that would put one client's ads on another's
+  // page.
+  return rows.filter((r) => pairs.has(`${r.platform}:${r.external_account_id}`));
 }

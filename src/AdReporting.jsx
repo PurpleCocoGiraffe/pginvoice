@@ -11,12 +11,13 @@ import { AdReportEditor } from "./AdReportEditor.jsx";
 import {
   ALL_PLATFORMS, PLATFORM_LABELS, CAMPAIGN_STATES, AD_STATES, TONE_COLORS,
   buildAdView, platformTabsFor, monthLabel, monthOptionsFor, toneAgainstTarget,
-  fmtMoney, fmtMoney2, fmtNum, fmtX, fmtPct, fmtSignedPct,
+  fmtMoney, fmtMoney2, fmtNum, fmtX, fmtPct, fmtSignedPct, NA,
 } from "./adReportData.js";
 import {
   loadAdReport, saveManualReport, clearManualReport, knownClients, knownMonths,
   loadAdsCatalogue, adsCatalogue, unmappedAdAccounts, adsLastSynced,
   externalConfigured, SOURCE_LABELS, SOURCE_MANUAL, SOURCE_PLACEHOLDER, SOURCE_EXTERNAL,
+  loadRunningAds,
 } from "./adReportSource.js";
 
 // Ad & Channel Reporting -- per client, per month ad performance across Google,
@@ -283,6 +284,53 @@ function CreativeCard({ ad }) {
   );
 }
 
+// A running ad from the gallery (pginvoice_ads_gallery): last-30-day figures and a way to
+// go and look at the ad itself.
+//
+// THE STATS ARE THE POINT HERE, not the picture. The mirror carries no image while the
+// sync is manual -- an expiring Meta CDN link copied by hand would 404 within the week --
+// so the creative is reached by the "View ad" link instead, and the card leads with the
+// numbers you cannot get by clicking through.
+function RunningAdCard({ ad, mode, currency, clientView }) {
+  const lead = mode === "leads"
+    ? [{ v: ad.leads === null ? NA : fmtNum(ad.leads), l: "Leads" },
+       { v: ad.costPerLead === null ? NA : fmtMoney(ad.costPerLead, currency), l: "Cost / lead" }]
+    : [{ v: ad.ctrPct === null ? NA : `${ad.ctrPct.toFixed(2)}%`, l: "CTR" },
+       { v: ad.landingPageViews === null ? NA : fmtNum(ad.landingPageViews), l: "Page views" }];
+  return (
+    <article className="ar-running-ad">
+      <div className="ar-running-ad__top">
+        <span className="ar-running-ad__name">{ad.name || ad.headline || `Ad ${ad.adId}`}</span>
+        {/* Only ever on a measured collapse. Null is not bad news -- see needsRefresh. */}
+        {ad.needsRefresh && <Tag tone="danger">Needs refresh</Tag>}
+      </div>
+      {/* Every creative element is dropped when empty rather than filled with a
+          placeholder: a video or post ad genuinely has no headline or button. */}
+      {ad.headline && ad.headline !== ad.name && <p className="ar-running-ad__headline">{ad.headline}</p>}
+      {ad.body && <p className="ar-running-ad__body">{ad.body}</p>}
+      {!clientView && (ad.campaign || ad.adset) && (
+        <p className="ar-running-ad__where">{[ad.campaign, ad.adset].filter(Boolean).join(" · ")}</p>
+      )}
+      <div className="ar-running-ad__stats">
+        <div><span className="ar-stat__v">{ad.spend === null ? NA : fmtMoney(ad.spend, currency)}</span><span className="ar-stat__l">Spend</span></div>
+        {lead.map((m) => (
+          <div key={m.l}><span className="ar-stat__v">{m.v}</span><span className="ar-stat__l">{m.l}</span></div>
+        ))}
+      </div>
+      <div className="ar-running-ad__foot">
+        {ad.cta && <span className="ar-running-ad__cta">{ad.cta}</span>}
+        {/* The preview cannot be embedded -- Facebook refuses to be framed -- so this
+            opens in a new tab. No link at all means no button, never a dead one. */}
+        {ad.link && (
+          <a className="ar-running-ad__link" href={ad.link} target="_blank" rel="noopener noreferrer">
+            View ad <ExternalLink size={13} aria-hidden="true" />
+          </a>
+        )}
+      </div>
+    </article>
+  );
+}
+
 function CampaignDrawer({ campaign, currency, clientView, exiting, onClose }) {
   useEscape(onClose);
   const state = stateMeta(CAMPAIGN_STATES, campaign.state);
@@ -353,6 +401,8 @@ export default function AdReporting() {
   // comes from the database, so it cannot be read while first rendering. Until it lands the
   // picker shows whatever is local -- a manual entry and the sample client.
   const [catalogue, setCatalogue] = useState(() => adsCatalogue());
+  // Loaded apart from the month report: a rolling last-30-day window belongs to no month.
+  const [running, setRunning] = useState({ ads: [], mode: "traffic", error: null, missing: false });
 
   useEffect(() => {
     let cancelled = false;
@@ -385,6 +435,16 @@ export default function AdReporting() {
     return () => { cancelled = true; };
   }, [client, month]);
   useEffect(refresh, [refresh]);
+
+  // Keyed on the client alone -- changing the month must not refetch or blank the gallery,
+  // because the gallery is not about the month.
+  useEffect(() => {
+    let cancelled = false;
+    loadRunningAds(client)
+      .then((r) => { if (!cancelled) setRunning(r); })
+      .catch((e) => { if (!cancelled) setRunning({ ads: [], mode: "traffic", error: e?.message || String(e), missing: false }); });
+    return () => { cancelled = true; };
+  }, [client, catalogue]);
 
   const unmapped = useMemo(() => unmappedAdAccounts(), [catalogue]);
   const lastSynced = useMemo(() => adsLastSynced(), [catalogue]);
@@ -689,9 +749,35 @@ export default function AdReporting() {
               )}
             </section>
 
-            {/* Row 4 — the ads themselves, as the client sees them. */}
-            <section className="ar-card ar-running" aria-label="Running ads">
-              <CardHead eyebrow="Live creatives and copy" title="Running Ads"
+            {/* Row 4 — the ads themselves. Two different windows, so two sections rather
+                than one heading over figures that do not share a period: the gallery is a
+                rolling last 30 days, the creatives below are this month's. */}
+            {(running.ads.length > 0 || running.error) && (
+              <section className="ar-card ar-running" aria-label="Running ads">
+                <CardHead eyebrow="Last 30 days, across all campaigns" title="Running Ads"
+                  actions={<span className="ar-count">{running.ads.length} live</span>} />
+                {running.error
+                  ? <div className="pg-empty">Couldn't read the running ads: {running.error}</div>
+                  : <>
+                      <div className="ar-running__grid">
+                        {running.ads.map((a) => (
+                          <RunningAdCard ad={a} mode={running.mode} currency={report.currency} clientView={clientView} key={a.id} />
+                        ))}
+                      </div>
+                      {!clientView && (
+                        <p className="pg-footnote ar-running__note">
+                          A rolling 30-day window, so these figures do not match the month above.
+                          Meta only: Google is campaign-level at source and LinkedIn is not synced yet.
+                          Ad images are not mirrored - the preview links expire within days - so
+                          &ldquo;View ad&rdquo; opens the ad itself on Facebook or Instagram.
+                        </p>
+                      )}
+                    </>}
+              </section>
+            )}
+
+            <section className="ar-card ar-running" aria-label="Creatives this month">
+              <CardHead eyebrow="Live creatives and copy" title={`Creatives · ${monthLabel(month)}`}
                 actions={<span className="ar-count">{view.ads.length} live</span>} />
               {view.ads.length === 0
                 ? <div className="pg-empty">No creatives recorded for this month.</div>

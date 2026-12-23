@@ -197,3 +197,131 @@ export function monthsFrom(rows = []) {
   }
   return [...months].sort().reverse();
 }
+
+// ---------------------------------------------------------------------------
+// Running ads gallery (pginvoice_ads_gallery)
+//
+// A THIRD GRAIN, deliberately: pginvoice_ads_daily is per campaign per day and
+// pginvoice_ads_creatives is per ad per month, while this is per ad, carrying the
+// CURRENT creative and a rolling LAST-30-DAY metric window. That window aligns with no
+// calendar month, so these figures are never folded into a month's: doing so would
+// silently restate the month. The gallery says "last 30 days" on its face instead.
+//
+// Meta only. Google exists at campaign level alone (no ad-level table at all) and
+// LinkedIn is not synced, so there are no cards for them rather than empty ones.
+// ---------------------------------------------------------------------------
+
+const num = (v) => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+// Meta's call_to_action_type as a button label. An unknown type is title-cased from its
+// own token rather than dropped or shown raw: Meta adds these over time, and
+// "BOOK_TRAVEL" on a card reads as a bug where "Book now" reads as an ad.
+export const CTA_LABELS = {
+  SEE_DETAILS: "See details",
+  GET_QUOTE: "Get quote",
+  LEARN_MORE: "Learn more",
+  BOOK_TRAVEL: "Book now",
+  CONTACT_US: "Contact us",
+  SHOP_NOW: "Shop now",
+  SIGN_UP: "Sign up",
+  SUBSCRIBE: "Subscribe",
+  DOWNLOAD: "Download",
+  APPLY_NOW: "Apply now",
+  MESSAGE_PAGE: "Send message",
+  WHATSAPP_MESSAGE: "WhatsApp",
+  CALL_NOW: "Call now",
+};
+
+export function ctaLabel(type) {
+  if (!type) return null;
+  if (CTA_LABELS[type]) return CTA_LABELS[type];
+  const words = String(type).toLowerCase().split(/[_\s]+/).filter(Boolean);
+  if (!words.length) return null;
+  return words[0][0].toUpperCase() + words[0].slice(1) + (words.length > 1 ? " " + words.slice(1).join(" ") : "");
+}
+
+// Where "View ad" goes. The preview link is the one that shows the ad as it runs,
+// including ads that never became a public post; the two post permalinks are fallbacks in
+// that order. Null when the ad can't be viewed at all -- the button is then not rendered,
+// rather than rendered dead.
+//
+// NOTE the preview token ROTATES: 68 of the 93 backfilled ads already carry two distinct
+// preview links across a week at source. Whatever is read must be the latest day's, which
+// is what the source view already gives (one row per ad).
+export function galleryAdLink(row) {
+  return row?.preview_link || row?.instagram_post_link || row?.facebook_post_link || null;
+}
+
+// Which pair of figures the grid leads with, decided ACROSS the set rather than per card,
+// so every card in a client's grid carries the same two columns and they can be compared
+// down the column. A client with no lead campaigns anywhere (Sidewood: leads null on all
+// 24 ads) gets CTR and landing page views; everyone else gets leads and cost per lead.
+// Per card, a missing figure still prints "n/a" -- the mode does not flip for one ad.
+export function galleryMetricMode(rows = []) {
+  const any = rows.some((r) => r && r.leads !== null && r.leads !== undefined && Number(r.leads) > 0);
+  return any ? "leads" : "traffic";
+}
+
+// Meta reports a conversion-less account's spend-per-lead as nothing at all, so a card
+// with leads but no cost_per_lead derives it rather than printing n/a. Guarded both ways:
+// a zero or missing denominator is null, never 0 and never Infinity.
+export function costPerLeadOf(row) {
+  if (row?.cost_per_lead !== null && row?.cost_per_lead !== undefined) return num(row.cost_per_lead);
+  const spend = num(row?.spend);
+  const leads = num(row?.leads);
+  if (spend === null || !leads) return null;
+  return Math.round((spend / leads) * 100) / 100;
+}
+
+// "Needs refresh" fires only on a real, measured collapse in CTR. It is NULL for every ad
+// today -- the feed began 16 Dec 2026, so there are not yet 14 days to compare -- and a
+// null must never be talked into a verdict by substituting some other figure. No data is
+// not bad news.
+export const NEEDS_REFRESH_PCT = -30;
+export function needsRefresh(row) {
+  const d = num(row?.ctr_change_7d_pct);
+  return d !== null && d <= NEEDS_REFRESH_PCT;
+}
+
+// One card per ad, biggest spender first -- the order someone reviewing ad performance
+// actually wants, and stable (ad_id breaks a tie) so the grid doesn't reshuffle between
+// loads. Every creative field stays nullable: an ad with no headline or no button renders
+// without that element, never with invented copy.
+export function buildGalleryAds(rows = []) {
+  const mode = galleryMetricMode(rows);
+  const ads = rows.filter(Boolean).map((r) => ({
+    id: `${r.platform}:${r.ad_id}`,
+    adId: r.ad_id,
+    platform: r.platform,
+    accountId: r.external_account_id,
+    accountName: r.account_name || null,
+    campaign: r.campaign || null,
+    adset: r.adset_name || null,
+    name: r.ad_name || null,
+    headline: r.headline || null,
+    body: r.primary_text || null,
+    // Null while the sync is manual: an expiring CDN link copied by hand 404s within the
+    // week, and a grid of broken images reads worse than a grid with none.
+    imageUrl: r.image_url || null,
+    cta: ctaLabel(r.cta_type),
+    link: galleryAdLink(r),
+    lastActive: r.last_active || null,
+    impressions: num(r.impressions),
+    clicks: num(r.clicks),
+    linkClicks: num(r.link_clicks),
+    landingPageViews: num(r.landing_page_views),
+    leads: num(r.leads),
+    spend: num(r.spend),
+    ctrPct: num(r.ctr_pct),
+    costPerLead: costPerLeadOf(r),
+    cpc: num(r.cpc),
+    ctrChange7d: num(r.ctr_change_7d_pct),
+    needsRefresh: needsRefresh(r),
+  }));
+  ads.sort((a, b) => (b.spend ?? -1) - (a.spend ?? -1) || String(a.adId).localeCompare(String(b.adId)));
+  return { ads, mode };
+}

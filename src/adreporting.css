@@ -428,3 +428,49 @@
   top: 4px !important; height: auto !important; bottom: 4px;
   background: var(--m3-primary); border-radius: 9999px;
 }
+
+/* Running ads gallery (pginvoice_ads_gallery) -----------------------------
+   Denser than .ar-creatives: these cards carry no image, so they are mostly
+   figures and want a tighter column than a creative preview does. */
+.ar-running__grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px;
+}
+.ar-running__note { margin-top: 14px; }
+.ar-running-ad {
+  display: flex; flex-direction: column; gap: 8px; padding: 14px;
+  background: var(--m3-high); border-radius: var(--m3-r-md);
+}
+.ar-running-ad__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.ar-running-ad__name {
+  font-family: var(--m3-title); font-size: 15px; line-height: 22px; font-weight: 600;
+  color: var(--ar-ink);
+}
+.ar-running-ad__headline {
+  margin: 0; font-size: 13.5px; line-height: 19px; color: var(--m3-ink-dim);
+}
+.ar-running-ad__body {
+  margin: 0; font-size: 13px; line-height: 19px; color: var(--m3-ink-faint);
+  /* Ad copy runs long; the whole thing is on the ad itself, behind View ad. */
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.ar-running-ad__where {
+  margin: 0; font-family: var(--m3-mono); font-size: 11.5px; color: var(--m3-ink-faint);
+}
+/* Figures sit on the surface below, so the card reads stats-first. */
+.ar-running-ad__stats {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: auto;
+  padding-top: 10px; border-top: 1px solid var(--m3-outline);
+  font-variant-numeric: tabular-nums;
+}
+.ar-running-ad__stats > div { display: flex; flex-direction: column; gap: 2px; }
+.ar-running-ad__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ar-running-ad__cta {
+  font-size: 12px; font-weight: 600; color: var(--m3-primary);
+  background: var(--wip-tint, color-mix(in srgb, var(--m3-primary) 12%, transparent));
+  padding: 3px 9px; border-radius: 999px;
+}
+.ar-running-ad__link {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: auto;
+  font-size: 12.5px; font-weight: 600; color: var(--m3-primary); text-decoration: none;
+}
+.ar-running-ad__link:hover { text-decoration: underline; }
