@@ -15,7 +15,8 @@ import {
 } from "./adReportData.js";
 import {
   loadAdReport, saveManualReport, clearManualReport, knownClients, knownMonths,
-  externalConfigured, SOURCE_LABELS, SOURCE_MANUAL, SOURCE_PLACEHOLDER,
+  loadAdsCatalogue, adsCatalogue, unmappedAdAccounts, adsLastSynced,
+  externalConfigured, SOURCE_LABELS, SOURCE_MANUAL, SOURCE_PLACEHOLDER, SOURCE_EXTERNAL,
 } from "./adReportSource.js";
 
 // Ad & Channel Reporting -- per client, per month ad performance across Google,
@@ -316,6 +317,25 @@ function CampaignDrawer({ campaign, currency, clientView, exiting, onClose }) {
   );
 }
 
+// "16 - 22 Dec" from a coverage block. Built from the string's own parts and a local-time
+// Date, never from `new Date("2026-12-16")`, which is parsed as UTC and prints the day
+// before in every Australian zone -- the same trap DateRangePicker.jsx exists to avoid.
+function fmtDayRange(coverage) {
+  const day = (iso) => {
+    const [y, m, d] = String(iso).split("-").map(Number);
+    if (!y || !m || !d) return iso;
+    return new Date(y, m - 1, d);
+  };
+  const a = day(coverage.firstDate);
+  const b = day(coverage.lastDate);
+  if (!(a instanceof Date) || !(b instanceof Date)) return `${coverage.firstDate} to ${coverage.lastDate}`;
+  const month = (dt) => dt.toLocaleDateString("en-AU", { month: "short" });
+  const same = a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+  return same
+    ? `${a.getDate()} - ${b.getDate()} ${month(b)}`
+    : `${a.getDate()} ${month(a)} - ${b.getDate()} ${month(b)}`;
+}
+
 export default function AdReporting() {
   const [clients, setClients] = useState(() => knownClients());
   const [client, setClient] = useState(() => knownClients()[0] || null);
@@ -329,8 +349,26 @@ export default function AdReporting() {
   const [openCampaign, setOpenCampaign] = useState(null);
   const [editing, setEditing] = useState(false);
   const [search, setSearch] = useState("");
+  // The catalogue (which ad accounts exist, who they map to, which months hold figures)
+  // comes from the database, so it cannot be read while first rendering. Until it lands the
+  // picker shows whatever is local -- a manual entry and the sample client.
+  const [catalogue, setCatalogue] = useState(() => adsCatalogue());
 
-  const months = useMemo(() => monthOptionsFor(knownMonths(client), null), [client, report]);
+  useEffect(() => {
+    let cancelled = false;
+    loadAdsCatalogue().then((c) => {
+      if (cancelled) return;
+      setCatalogue(c);
+      const next = knownClients();
+      setClients(next);
+      // Only move the selection if the current one has gone, so a catalogue arriving late
+      // never pulls the page off a client someone has already chosen.
+      setClient((cur) => (cur && next.includes(cur) ? cur : next[0] || null));
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const months = useMemo(() => monthOptionsFor(knownMonths(client), null), [client, report, catalogue]);
   useEffect(() => { if (!month || !months.includes(month)) setMonth(months[0] || null); }, [months, month]);
 
   const refresh = useCallback(() => {
@@ -347,6 +385,9 @@ export default function AdReporting() {
     return () => { cancelled = true; };
   }, [client, month]);
   useEffect(refresh, [refresh]);
+
+  const unmapped = useMemo(() => unmappedAdAccounts(), [catalogue]);
+  const lastSynced = useMemo(() => adsLastSynced(), [catalogue]);
 
   const tabs = useMemo(() => (report ? platformTabsFor(report) : []), [report]);
   useEffect(() => {
@@ -420,6 +461,31 @@ export default function AdReporting() {
           </div>
         )}
         {loadError && <div className="pg-banner-warn">Couldn't load live ad data: {loadError}</div>}
+        {catalogue.error && <div className="pg-banner-warn">Couldn't read the ad tables: {catalogue.error}</div>}
+        {catalogue.missing && (
+          <div className="pg-banner-warn">
+            The ad tables aren't set up in this project yet — apply
+            <code> supabase-migrations/20261223_ads_performance.sql</code>. Showing the sample month until then.
+          </div>
+        )}
+
+        {/* A feed that covers part of a month must not be read as the whole month. */}
+        {report?.coverage?.partial && source === SOURCE_EXTERNAL && (
+          <div className="pg-banner-warn">
+            Part month: {fmtDayRange(report.coverage)} — {report.coverage.days} of {report.coverage.monthDays} days.
+            Every figure below covers those days only, so it is not comparable with a full month.
+          </div>
+        )}
+
+        {/* An ad account nobody has mapped is spend attributed to no client. Showing it is
+            the point: guessing the client is how the wrong figures reach a client report. */}
+        {!clientView && unmapped.length > 0 && (
+          <div className="pg-banner-warn">
+            {unmapped.length === 1 ? "One ad account isn't" : `${unmapped.length} ad accounts aren't`} mapped to a client,
+            so {unmapped.length === 1 ? "its" : "their"} spend appears under no client here:{" "}
+            {unmapped.map((a) => a.account_name || a.external_account_id).join(", ")}.
+          </div>
+        )}
 
         <div className="ar-controls">
           <ArSelect
@@ -433,7 +499,11 @@ export default function AdReporting() {
             onChange={setMonth} emptyLabel="No months yet"
           />
           {source && source !== SOURCE_PLACEHOLDER && (
-            <span className="ar-source">{SOURCE_LABELS[source]}{report?.updatedAt ? ` · updated ${new Date(report.updatedAt).toLocaleDateString("en-AU")}` : ""}</span>
+            <span className="ar-source">
+              {SOURCE_LABELS[source]}
+              {report?.updatedAt ? ` · updated ${new Date(report.updatedAt).toLocaleDateString("en-AU")}` : ""}
+              {source === SOURCE_EXTERNAL && lastSynced ? ` · mirrored ${new Date(lastSynced).toLocaleDateString("en-AU")}` : ""}
+            </span>
           )}
         </div>
 

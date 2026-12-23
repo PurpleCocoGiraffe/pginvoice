@@ -8,21 +8,21 @@
 //
 //   1. manual   — someone typed or corrected the figures in the app. Always wins:
 //                 a human who has looked at the ad account outranks a feed.
-//   2. external — the ads Supabase project (a DIFFERENT account from pginvoice's
-//                 own). Not connected yet; see adsClient() below.
+//   2. mirror   — the ad figures mirrored into pginvoice's OWN project
+//                 (pginvoice_ads_*, see adsMirrorSync.js). Live.
 //   3. placeholder — the shipped sample month, so the module is explorable with
 //                 nothing wired up. Always labelled as placeholder in the UI;
 //                 it is never silently presented as real client data.
 //
-// Manual edits currently persist to localStorage, which means they live in one
-// browser. That is deliberate for now: writing them to the shared pginvoice
-// database needs a migration and an RLS policy, and the table shape should be
-// settled against the real ad data first. `supabase-migrations/.../ad_reporting`
-// is not written yet for that reason -- when it is, only saveManualReport /
-// loadManualReports below change.
+// Manual edits still persist to localStorage, which means they live in one browser. The
+// mirror below is shared and in the database; a manual correction is not, yet. Moving them
+// to a shared table changes only saveManualReport / loadManualReports below -- but note it
+// would also need deciding what a correction MEANS against a feed that re-syncs nightly:
+// whether it pins that month for good, or is superseded the next time the figures move.
 
-import { createClient } from "@supabase/supabase-js";
 import { AD_REPORT_MANUAL_KEY } from "./storageKeys.js";
+import { fetchAdsAccounts, fetchAdsClientMonths, fetchAdsMonth, fetchAdsSyncMeta, isMissingAdsTables } from "./adsMirrorSync.js";
+import { buildMirrorReport, unmappedAccounts } from "./adsMirrorData.js";
 import { normalizeReport, emptyReport } from "./adReportData.js";
 import { PLACEHOLDER_REPORTS, PLACEHOLDER_CLIENTS } from "./adReportPlaceholder.js";
 
@@ -32,54 +32,79 @@ export const SOURCE_PLACEHOLDER = "placeholder";
 
 export const SOURCE_LABELS = {
   [SOURCE_MANUAL]: "Entered in Purple Giraffe",
-  [SOURCE_EXTERNAL]: "Live ad database",
+  [SOURCE_EXTERNAL]: "Live ad data",
   [SOURCE_PLACEHOLDER]: "Placeholder data",
 };
 
-// ---- the external ads project ----------------------------------------------
-// A second Supabase project, under a different account, holding the real
-// platform data. Configured by env so no key is hardcoded and the module simply
-// stays in placeholder mode until someone sets them:
+// ---- the mirror -------------------------------------------------------------
+// The figures live in pginvoice's own project, in pginvoice_ads_* (migration
+// 20261223_ads_performance.sql), filled from the separate ads project that Windsor syncs
+// into. Reads go through the app's ordinary authenticated client, so the existing session
+// and admin-tier RLS apply.
 //
-//   VITE_ADS_SUPABASE_URL=https://<ref>.supabase.co
-//   VITE_ADS_SUPABASE_ANON_KEY=<publishable key>
+// This replaced a second browser client pointed at the ads project with its own anon key
+// (VITE_ADS_SUPABASE_URL / VITE_ADS_SUPABASE_ANON_KEY). The objection that version of this
+// file raised against itself turned out to be decisive: pginvoice's login does not
+// authenticate against that project, so an anon key shipped in the bundle would have made
+// every client's ad spend readable by anyone who viewed source. The mirror's tables refuse
+// anon outright -- the SELECT grant is revoked, not merely filtered by a policy.
 //
-// Two things to settle before switching it on, neither of which can be guessed
-// from here: (1) that project's RLS has to decide who may read which client's
-// rows -- pginvoice's own login does not authenticate against it, so an anon
-// key alone would expose every client's ad spend to anyone with the bundle;
-// (2) its table and column names, which fillExternal() below maps to our shape.
-let adsClientCache;
-export function adsClient() {
-  if (adsClientCache !== undefined) return adsClientCache;
-  const url = import.meta.env?.VITE_ADS_SUPABASE_URL;
-  const key = import.meta.env?.VITE_ADS_SUPABASE_ANON_KEY;
-  adsClientCache = url && key ? createClient(url, key) : null;
-  return adsClientCache;
+// The catalogue -- which accounts exist, which client each maps to, and which months hold
+// figures -- is loaded once by loadAdsCatalogue() and cached, because knownClients() and
+// knownMonths() are called synchronously while rendering.
+
+let catalogue = { loaded: false, accounts: [], clientMonths: [], syncMeta: [], error: null, missing: false };
+
+export function adsCatalogue() {
+  return catalogue;
 }
 
+export async function loadAdsCatalogue() {
+  try {
+    const [accounts, clientMonths, syncMeta] = await Promise.all([
+      fetchAdsAccounts(), fetchAdsClientMonths(), fetchAdsSyncMeta(),
+    ]);
+    catalogue = { loaded: true, accounts, clientMonths, syncMeta, error: null, missing: false };
+  } catch (e) {
+    // A migration that has not been applied is "not set up yet"; anything else is a failed
+    // read. Reporting one as the other is how a transient failure gets mistaken for "no
+    // data", which in this codebase has already cost real rows once.
+    const missing = isMissingAdsTables(e);
+    catalogue = {
+      loaded: true, accounts: [], clientMonths: [], syncMeta: [],
+      error: missing ? null : (e?.message || "Couldn't read the ad tables."),
+      missing,
+    };
+  }
+  return catalogue;
+}
+
+// Configured means: the tables are readable and at least one ad account is mapped to a
+// client. An unmapped account is not a configured client -- its figures belong to nobody
+// until someone says whose they are.
 export function externalConfigured() {
-  return !!adsClient();
+  return catalogue.loaded && !catalogue.missing && catalogue.accounts.some((a) => a.client);
 }
 
-// Map the external project's rows onto our report shape. Written as one function
-// on purpose: when the real schema is known, this is the only thing to rewrite.
+// When the mirror last took a copy. Shown as plain information rather than a warning:
+// there is no recurring sync yet, so a staleness alarm would fire permanently and teach
+// everyone to ignore it. It becomes a real check once the nightly job exists.
+export function adsLastSynced() {
+  const stamps = catalogue.syncMeta.map((r) => r.last_synced_at).filter(Boolean).sort();
+  return stamps.length ? stamps[stamps.length - 1] : null;
+}
+
+export function unmappedAdAccounts() {
+  return unmappedAccounts(catalogue.accounts);
+}
+
 async function loadExternal(client, month) {
-  const db = adsClient();
-  if (!db) return null;
-  const [campaigns, ads] = await Promise.all([
-    db.from("ad_campaigns").select("*").eq("client", client).eq("month", month),
-    db.from("ad_creatives").select("*").eq("client", client).eq("month", month),
-  ]);
-  if (campaigns.error) throw campaigns.error;
-  if (ads.error) throw ads.error;
-  if (!campaigns.data?.length && !ads.data?.length) return null;
-  return normalizeReport({
-    client, month,
-    campaigns: campaigns.data || [],
-    ads: ads.data || [],
-    source: SOURCE_EXTERNAL,
-  }, { client, month });
+  const { dailyRows, creativeRows, historyRows } = await fetchAdsMonth(catalogue.accounts, client, month);
+  if (!dailyRows.length && !creativeRows.length) return null;
+  return normalizeReport(
+    { ...buildMirrorReport({ client, month, dailyRows, creativeRows, historyRows }), source: SOURCE_EXTERNAL },
+    { client, month },
+  );
 }
 
 // ---- manual entries ---------------------------------------------------------
@@ -155,11 +180,22 @@ export async function loadAdReport(client, month) {
 // also list its clients.
 export function knownClients() {
   const manual = Object.values(loadManualReports()).map((r) => r.client).filter(Boolean);
-  return [...new Set([...manual, ...PLACEHOLDER_CLIENTS])].sort((a, b) => a.localeCompare(b));
+  const mirrored = catalogue.clientMonths.map((r) => r.client).filter(Boolean);
+  // The placeholder client stays on the list alongside the real ones, always labelled as a
+  // sample, so the module can still be shown and explored without opening a client's
+  // actual figures.
+  return [...new Set([...mirrored, ...manual, ...PLACEHOLDER_CLIENTS])].sort((a, b) => a.localeCompare(b));
 }
 
 export function knownMonths(client) {
   const manual = Object.values(loadManualReports()).filter((r) => r.client === client).map((r) => r.month);
   const placeholder = Object.values(PLACEHOLDER_REPORTS).filter((r) => r.client === client).map((r) => r.month);
-  return [...new Set([...manual, ...placeholder].filter(Boolean))].sort().reverse();
+  const mirrored = catalogue.clientMonths.filter((r) => r.client === client).map((r) => r.month_key);
+  return [...new Set([...mirrored, ...manual, ...placeholder].filter(Boolean))].sort().reverse();
+}
+
+// What the mirror holds for a client-month, for the coverage line: a month the feed only
+// partly covers must not be presented as a whole one.
+export function mirroredMonth(client, month) {
+  return catalogue.clientMonths.find((r) => r.client === client && r.month_key === month) || null;
 }

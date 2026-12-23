@@ -2,18 +2,16 @@
 -- into the SEPARATE "PurpleGiraf's Ads" project (ref goloobpgpobkxzczcjip, schema `ads`).
 -- Safe to re-run: IF NOT EXISTS / CREATE OR REPLACE / ON CONFLICT throughout.
 --
--- STATUS: DRAFT. NOT applied to fzvlnzlecchsubkpsmew, and nothing reads these tables yet.
--- It is committed so the schema thinking isn't lost, not because it is settled. Two things
--- must be decided before applying it:
---   1. Whether the Ad Reporting module reads a mirror here at all, or the second Supabase
---      client that src/adReportSource.js currently anticipates via VITE_ADS_SUPABASE_*.
---      That file already flags the problem with the second client: pginvoice's login does
---      not authenticate against the ads project, so an anon key in the bundle would make
---      every client's ad spend publicly readable. This migration is the alternative.
---   2. The grain. src/adReportSource.js's loadExternal() reports per client per MONTH and
---      expects ad_campaigns / ad_creatives; the tables below are per DAY and named for the
---      real `ads` schema. One of the two has to move. Settle that before applying, or the
---      column names here will be wrong in a way that is tedious to undo.
+-- Chosen over the second browser client that src/adReportSource.js originally anticipated
+-- via VITE_ADS_SUPABASE_*. That file already named the problem: pginvoice's login does not
+-- authenticate against the ads project, so an anon key in the bundle would make every
+-- client's ad spend readable by anyone who views source. Reading a mirror here goes through
+-- the app's existing authenticated session instead, so adsClient() stays dormant.
+--
+-- GRAIN OUT, NOT IN: these tables are per DAY; Ad Reporting reports per client per MONTH.
+-- The roll-up happens on the way out, in src/adsMirrorData.js. Days roll up to months but
+-- never the reverse, and a part-month (December 2026 holds 16-22 Dec only) can only be
+-- described honestly while the days are still there to count.
 --
 -- WHY A MIRROR AT ALL. The app only ever talks to this project (see CLAUDE.md). The ads
 -- data lives in a second Supabase project, so the browser cannot read it: a second client
@@ -98,35 +96,55 @@ create index if not exists pginvoice_ads_daily_date_idx
 create index if not exists pginvoice_ads_daily_account_date_idx
   on public.pginvoice_ads_daily (platform, external_account_id, date);
 
--- 3. Ad-day facts (Meta only today) --------------------------------------------------------
--- Google reports at campaign level until the Windsor keyword upgrade lands, so an empty
--- top-ads panel for a Google-only client is correct, not a bug.
+-- 3. Creative facts, per ad per MONTH (Meta only today) -----------------------------------
+-- Note the grain difference from pginvoice_ads_daily above, which is deliberate. The daily
+-- table carries the trend line and is what makes a part-month honest. Nothing in the module
+-- reads an ad day-by-day: the creative panel answers "which ads ran this month, and how did
+-- they do", so a day grain here would be 482 rows to answer a 93-row question. If an
+-- ad-level trend is ever wanted, this becomes ad x date and the sync re-derives it from
+-- source -- which is safe precisely because every pginvoice_ads_* table is a disposable
+-- mirror, rebuilt by re-running the sync, never a system of record.
+--
+-- Google reports at campaign level until the Windsor keyword feed lands, so an empty
+-- creative panel for a Google-only client is correct rather than a bug.
+do $$
+begin
+  -- Reshape in place if an earlier run created this table at ad x date grain. A mirror can
+  -- be dropped and refilled; scoped to the old shape so a later re-run is a no-op.
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'pginvoice_ads_creatives' and column_name = 'date'
+  ) then
+    drop table public.pginvoice_ads_creatives;
+  end if;
+end $$;
+
 create table if not exists public.pginvoice_ads_creatives (
   platform             text not null,
   external_account_id  text not null,
   ad_id                text not null,
-  date                 date not null,
+  month_key            text not null check (month_key ~ '^[0-9]{4}-[0-9]{2}$'),
   ad_name              text,
   campaign_id          text,
   campaign             text,
   adset_name           text,
+  first_date           date,
+  last_date            date,
   impressions          bigint,
   clicks               bigint,
   link_clicks          bigint,
   spend                numeric,
   leads                numeric,
   conversion_value     numeric,
-  preview_url          text,
-  facebook_url         text,
-  instagram_url        text,
-  landing_url          text,
+  facebook_url         text,   -- meta: facebook_permalink_url
+  landing_url          text,   -- meta: call_to_action_url
   synced_at            timestamptz not null default now(),
-  primary key (platform, external_account_id, ad_id, date),
+  primary key (platform, external_account_id, ad_id, month_key),
   foreign key (platform, external_account_id)
     references public.pginvoice_ads_accounts (platform, external_account_id) on delete cascade
 );
-create index if not exists pginvoice_ads_creatives_account_date_idx
-  on public.pginvoice_ads_creatives (platform, external_account_id, date);
+create index if not exists pginvoice_ads_creatives_account_month_idx
+  on public.pginvoice_ads_creatives (platform, external_account_id, month_key);
 
 -- 4. Sync bookkeeping ------------------------------------------------------------------------
 -- So the UI can tell "no spend" apart from "the sync is broken", which otherwise look
@@ -167,3 +185,26 @@ revoke all on public.pginvoice_ads_accounts,  public.pginvoice_ads_daily,
 grant select, insert, update, delete on
   public.pginvoice_ads_accounts, public.pginvoice_ads_daily,
   public.pginvoice_ads_creatives, public.pginvoice_ads_sync_meta to authenticated;
+
+-- 6. Which client has figures in which month --------------------------------------------
+-- A view, not a table: it is a question about the mirror, so storing the answer would be a
+-- second copy free to disagree with the rows it came from. The month picker reads this
+-- instead of every daily row, which stays cheap as the mirror grows.
+-- security_invoker, so the caller's own RLS on the underlying tables applies and this
+-- cannot become a way around admin-tier access.
+create or replace view public.pginvoice_ads_client_months
+  with (security_invoker = true) as
+select a.client,
+       to_char(d.date, 'YYYY-MM') as month_key,
+       min(d.date) as first_date,
+       max(d.date) as last_date,
+       count(distinct d.date) as days,
+       round(sum(d.spend), 2) as spend
+from public.pginvoice_ads_daily d
+join public.pginvoice_ads_accounts a
+  on a.platform = d.platform and a.external_account_id = d.external_account_id
+where a.client is not null
+group by a.client, to_char(d.date, 'YYYY-MM');
+
+revoke all on public.pginvoice_ads_client_months from anon;
+grant select on public.pginvoice_ads_client_months to authenticated;

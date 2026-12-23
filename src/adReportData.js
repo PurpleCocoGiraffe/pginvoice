@@ -79,6 +79,9 @@ export const round2 = (v) => (v === null || v === undefined ? null : Math.round(
 //     targets: { cpa, ctr, roas, budget },   // optional; budget is the month's
 //                                            // planned spend, for the pacing chip
 //     history: [{ month, spend, revenue, leads }],  // earlier months, for deltas + sparkline
+//     coverage: { firstDate, lastDate, days, monthDays } | null,  // which days the month
+//                     // actually holds; null when the source cannot say. A feed that
+//                     // started mid-month must not read as a whole month.
 //     source, updatedAt, updatedBy
 //   }
 
@@ -92,6 +95,7 @@ export function emptyReport(client, month) {
     notes: [],
     targets: {},
     history: [],
+    coverage: null,
     source: null,
     updatedAt: null,
     updatedBy: null,
@@ -129,9 +133,27 @@ export function normalizeReport(raw, { client, month } = {}) {
       .filter((h) => h && h.month)
       .map((h) => ({ month: h.month, spend: num(h.spend), revenue: num(h.revenue), leads: num(h.leads) }))
       .sort((a, b) => (a.month < b.month ? -1 : 1)),
+    coverage: normalizeCoverage(raw.coverage),
     source: raw.source || null,
     updatedAt: raw.updatedAt || null,
     updatedBy: raw.updatedBy || null,
+  };
+}
+
+// Coverage is only meaningful with both ends and a month length. A partial month is one
+// holding fewer days than the month has -- computed, never stored, so it cannot disagree
+// with the dates beside it.
+function normalizeCoverage(c) {
+  if (!c) return null;
+  const days = num(c.days);
+  const monthDays = num(c.monthDays);
+  if (!c.firstDate || !c.lastDate || days === null || monthDays === null) return null;
+  return {
+    firstDate: c.firstDate,
+    lastDate: c.lastDate,
+    days,
+    monthDays,
+    partial: days < monthDays,
   };
 }
 
