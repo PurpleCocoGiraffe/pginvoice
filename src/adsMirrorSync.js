@@ -13,6 +13,7 @@
 //                             broken" can be told apart
 
 import { supabase } from "./supabaseClient.js";
+import { isLiveAccount } from "./adsMirrorData.js";
 
 // How far back to read for the sparkline and the month-on-month deltas. Thirteen months
 // covers "this month last year" and nothing more: the trend only draws a handful of months
@@ -95,9 +96,11 @@ const firstDayOf = (monthKey) => `${monthKey}-01`;
 const firstDayAfter = (monthKey) => firstDayOf(monthMinus(monthKey, -1));
 
 // Accounts belonging to one client. A client may run more than one, and an account whose
-// mapping is still empty belongs to nobody -- never to whoever looks closest.
+// mapping is still empty belongs to nobody -- never to whoever looks closest. A deactivated
+// account is skipped: an offboarded or archived client is not reported on, even where the
+// platform still shows the account running and PG still holds access to it.
 export function accountsForClient(accounts, client) {
-  return accounts.filter((a) => a.client && a.client === client);
+  return accounts.filter((a) => a.client && a.client === client && isLiveAccount(a));
 }
 
 // One client's month, plus the months before it for the trend. Returns raw rows; shaping

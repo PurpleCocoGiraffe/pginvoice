@@ -168,19 +168,25 @@ export function buildMirrorReport({ client, month, dailyRows = [], creativeRows 
   };
 }
 
-// The clients the mirror can offer: only accounts actually mapped to a roster client.
+// An account switched off: its roster client is offboarded or archived, so PG is not
+// reporting on it even where the ad platform still has it running and PG still holds access.
+// Set when the account is deactivated; a row with no `active` column at all counts as on.
+export const isLiveAccount = (a) => a && a.active !== false;
+
+// The clients the mirror can offer: only live accounts actually mapped to a roster client.
 // An unmapped account is deliberately absent rather than listed under its ad-account name,
 // which would put a name that is not a client into the client picker.
 export function mappedClients(accounts = []) {
-  const names = accounts.map((a) => a.client).filter(Boolean);
+  const names = accounts.filter(isLiveAccount).map((a) => a.client).filter(Boolean);
   return [...new Set(names)].sort((a, b) => a.localeCompare(b));
 }
 
 // Accounts with no roster client, for the "not mapped" notice. Ad spend attributed to the
 // wrong client is silent and ends up in a client report, so these stay visible and
-// unguessed.
+// unguessed -- but a deactivated account is a decision already taken, not an open question,
+// so it does not nag.
 export function unmappedAccounts(accounts = []) {
-  return accounts.filter((a) => !a.client);
+  return accounts.filter((a) => !a.client && isLiveAccount(a));
 }
 
 export function monthsFrom(rows = []) {

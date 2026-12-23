@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   monthOf, daysInMonth, sumBy, campaignKey, coverageOf,
   campaignsFrom, adsFrom, historyFrom, buildMirrorReport,
-  mappedClients, unmappedAccounts, monthsFrom,
+  mappedClients, unmappedAccounts, monthsFrom, isLiveAccount,
 } from "./adsMirrorData.js";
 import { normalizeReport, deriveTotals, buildAdView } from "./adReportData.js";
 
@@ -281,6 +281,26 @@ describe("account mapping", () => {
 
   it("keeps unmapped accounts visible so they can be mapped rather than lost", () => {
     expect(unmappedAccounts(accounts).map((a) => a.account_name)).toEqual(["Blueassistau"]);
+  });
+
+  it("leaves out an account switched off because its client is offboarded or archived", () => {
+    // PG stops reporting on an ended client even where the platform still shows the account
+    // running and PG still holds access to it.
+    const withDead = [...accounts, { platform: "google", external_account_id: "513-081-2081", account_name: "Adelaide Direct Stationers", client: "Adelaide Direct Stationers", active: false }];
+    expect(mappedClients(withDead)).not.toContain("Adelaide Direct Stationers");
+    expect(mappedClients(withDead)).toEqual(["Sidewood Estate", "Utter Gutters"]);
+  });
+
+  it("does not nag about an unmapped account that has been switched off", () => {
+    const off = [{ platform: "meta", external_account_id: "x", account_name: "Old account", client: null, active: false }];
+    expect(unmappedAccounts(off)).toEqual([]);
+  });
+
+  it("treats an account with no active flag at all as live, not as switched off", () => {
+    // Rows written before the column existed, and the pure layer's own fixtures.
+    expect(isLiveAccount({ client: "X" })).toBe(true);
+    expect(isLiveAccount({ client: "X", active: true })).toBe(true);
+    expect(isLiveAccount({ client: "X", active: false })).toBe(false);
   });
 
   it("de-duplicates a client running more than one ad account", () => {
