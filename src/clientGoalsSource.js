@@ -18,24 +18,15 @@
 //                    as placeholder in the UI, and only ever offered for its
 //                    own fictional client -- never substituted for a real one.
 //
-// WHAT IS STILL NOT WIRED UP, and why it isn't guessed at here:
-//
-// The activities are entered by hand. They describe ClickUp tasks, and this
-// app does sync ClickUp -- but it syncs TIME ENTRIES
-// (pginvoice_clickup_entries: folder, task, minutes, user, billable). A task's
-// status, and which target it serves, are not in that table. Filling the
-// activity list automatically therefore still needs one decision that cannot
-// be made from in here: how a ClickUp task is pinned to a target. A custom
-// field on the task is the obvious candidate, since it keeps the link where
-// the work is; the alternative is mapping by list or tag. Until then the
-// activities are typed in, which is why `clickup_id` is a free-text reference
-// rather than a foreign key to anything.
+// Activities can be brought in from ClickUp (clientGoalsTasks.js) or typed. ClickUp has
+// nothing saying which target a task serves, so that link is made and kept here: it is
+// suggested when a task's service matches one target's workstream, and a person decides.
 
 import {
   normalizeGoalReport, emptyGoalReport, normalizeTarget, normalizeActivity,
 } from "./clientGoalsData.js";
 import {
-  fetchGoalMonths, fetchGoalReport, saveGoalReport as saveRows,
+  fetchGoalMonths, fetchGoalRoster, fetchGoalReport, saveGoalReport as saveRows,
   deleteGoalReport as deleteRows, loadGoalEngagement, isMissingGoalsTable,
 } from "./clientGoalsSync.js";
 import {
@@ -74,24 +65,28 @@ async function readMonths() {
 
 // ---- the pickers -----------------------------------------------------------
 
-// Every client we hold goals for, plus the sample. Throws if the table can't be
+// Every current client, anyone else we hold goals for, and the sample. It has to start
+// from the roster: listing only clients with goals already on file left no way to set a
+// client's first ones. Throws if the table can't be
 // read: a transient failure must not look like "no goals on file", which is
 // what sent capacityStore's loadState over its own data once.
 export async function goalClients() {
-  const rows = await readMonths();
-  const names = [];
-  for (const r of rows) if (!names.includes(r.client)) names.push(r.client);
-  for (const c of PLACEHOLDER_GOAL_CLIENTS) if (!names.includes(c)) names.push(c);
-  return names;
+  const [rows, roster] = await Promise.all([readMonths(), fetchGoalRoster()]);
+  const names = [...new Set([...roster, ...rows.map((r) => r.client)])].sort((a, b) => a.localeCompare(b));
+  return [...names, ...PLACEHOLDER_GOAL_CLIENTS.filter((c) => !names.includes(c))];
 }
 
-// Every month on file for a client, newest first, plus the current month so a
-// month with nothing in it yet can still be opened and filled in.
+// Every month on file for a client, newest first, plus last month, this one and the next:
+// goals are agreed before the month they are for.
+export function openMonths(currentMonth) {
+  const [y, m] = currentMonth.split("-").map(Number);
+  return [-1, 0, 1].map((d) => new Date(Date.UTC(y, m - 1 + d, 1)).toISOString().slice(0, 7));
+}
 export async function goalMonthsFor(client, currentMonth) {
   const months = new Set();
   for (const r of await readMonths()) if (r.client === client) months.add(r.month);
   for (const m of Object.keys(PLACEHOLDER_GOAL_REPORTS[client] || {})) months.add(m);
-  if (currentMonth) months.add(currentMonth);
+  if (currentMonth && !isPlaceholderClient(client)) for (const m of openMonths(currentMonth)) months.add(m);
   return [...months].sort().reverse();
 }
 

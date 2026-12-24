@@ -148,6 +148,14 @@ export async function fetchGoalMonths() {
   return (data || []).map((r) => ({ client: r.client, month: r.month_key }));
 }
 
+// Every client goals can be set for: whoever PG is currently working with.
+export async function fetchGoalRoster() {
+  const { data, error } = await supabase.from("pginvoice_clients")
+    .select("client").in("status", ["active", "on_hold"]).order("client", { ascending: true });
+  if (error) throw error;
+  return (data || []).map((r) => r.client);
+}
+
 // The month's agreed hours and account lead, read from the client record that
 // already holds them. A client not on the roster (or an unreadable row) gives
 // nulls, which print as "n/a" -- never a 0 that looks like a real figure.

@@ -240,6 +240,8 @@
 }
 .cg-state--done { background: color-mix(in srgb, var(--m3-success) 16%, transparent); color: var(--m3-success); }
 .cg-state--in_progress { background: color-mix(in srgb, var(--m3-primary) 16%, transparent); color: var(--m3-primary); }
+.cg-state--in_review { background: color-mix(in srgb, var(--m3-primary) 16%, transparent); color: var(--m3-primary); }
+.cg-state--with_client { background: var(--m3-warn-bg); color: var(--m3-on-warn); }
 .cg-state--scheduled { background: var(--m3-warn-bg); color: var(--m3-on-warn); }
 .cg-state--blocked { background: color-mix(in srgb, var(--m3-error) 16%, transparent); color: var(--m3-error); }
 
@@ -304,3 +306,18 @@
   font-family: var(--m3-body); font-size: 14px; line-height: 20px; color: var(--m3-ink-dim);
 }
 .cg-blank__actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+
+/* ---- bringing tasks in from ClickUp (GoalTaskPicker) ---- */
+.cg-pick { display: flex; flex-direction: column; gap: 12px; }
+.cg-pick__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.cg-pick__head p { margin: 2px 0 0; }
+.cg-pick__title { font-size: 14px; }
+.cg-pick__group { border: 0; margin: 0; padding: 0; min-width: 0; }
+.cg-pick__group legend { padding: 0; }
+.cg-pick__service { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.cg-pick__row { display: flex; align-items: center; gap: 10px; padding: 7px 0 7px 22px; font-size: 13px; cursor: pointer; }
+.cg-pick__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cg-pick__name .cg-ed__hint { display: block; }
+.cg-pick .pg-btn { align-self: flex-start; }
+a.cg-task__id { text-decoration: none; }
+a.cg-task__id:hover { text-decoration: underline; }

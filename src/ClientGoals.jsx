@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import {
   Hash, CheckCircle2, DollarSign, ToggleRight, Target as TargetIcon, Layers, Share2,
   FileText, Mail, BarChart3, Building2, CalendarDays, Eye, EyeOff, ClipboardCheck,
-  Zap, ChevronDown, Clock, Flag, Pencil, Plus,
+  Zap, ChevronDown, Clock, Flag, Pencil, Plus, RefreshCw,
 } from "lucide-react";
 import ArSelect from "./ArSelect.jsx";
 import ClientGoalsEditor from "./ClientGoalsEditor.jsx";
@@ -18,6 +18,7 @@ import {
 } from "./clientGoalsSource.js";
 import { monthLabel, fmtMoney, fmtNum, fmtHours, NA } from "./m3Format.js";
 import { adelaideMonthKey } from "./dateMath.js";
+import { fetchGoalTasks, refreshActivities, isTaskId, taskUrl } from "./clientGoalsTasks.js";
 
 // Client Goals — what this client is trying to achieve this month, how far
 // along it is, and what was delivered towards it.
@@ -159,7 +160,9 @@ function TargetRow({ target, position, open, onToggle, clientView }) {
               <span className={"cg-task__state" + (isDelivered(a) ? " is-done" : "")} aria-hidden="true">
                 {isDelivered(a) ? <CheckCircle2 size={15} /> : <span className="cg-task__ring" />}
               </span>
-              {!clientView && a.ref && <span className="cg-task__id">{a.ref}</span>}
+              {!clientView && a.ref && (taskUrl(a.ref)
+                ? <a className="cg-task__id" href={taskUrl(a.ref)} target="_blank" rel="noreferrer">{a.ref}</a>
+                : <span className="cg-task__id">{a.ref}</span>)}
               <span className="cg-task__title">{a.title}</span>
               <span className="cg-task__hours">{a.hours === null ? NA : fmtHours(a.hours)}</span>
               <span className={"cg-state cg-state--" + a.status}>{ACTIVITY_STATES[a.status]}</span>
@@ -191,6 +194,8 @@ export default function ClientGoals() {
   const [saveError, setSaveError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [notDeployed, setNotDeployed] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshNote, setRefreshNote] = useState(null);
   const [heldEditing, editorExiting] = useExitTransition(editing);
 
   useEffect(() => {
@@ -214,14 +219,15 @@ export default function ClientGoals() {
 
   useEffect(() => {
     if (!months.length) { setMonth(null); return; }
-    setMonth((m) => (m && months.includes(m) ? m : (months.includes(DEFAULT_GOAL_MONTH) ? DEFAULT_GOAL_MONTH : months[0])));
-  }, [months]);
+    setMonth((m) => (m && months.includes(m) ? m : (months.includes(thisMonth) ? thisMonth : months.includes(DEFAULT_GOAL_MONTH) ? DEFAULT_GOAL_MONTH : months[0])));
+  }, [months, thisMonth]);
 
   useEffect(() => {
     if (!client || !month) { setLoaded(null); setLoading(false); return undefined; }
     let live = true;
     setLoading(true);
     setLoadError(null);
+    setRefreshNote(null);
     loadGoalReport(client, month)
       .then((res) => { if (!live) return; setLoaded(res); setOpenTarget(null); setNotDeployed(goalsTableMissing()); })
       .catch((e) => { if (live) { setLoaded(null); setLoadError(e?.message || String(e)); } })
@@ -243,6 +249,31 @@ export default function ClientGoals() {
       setSaving(false);
     }
   }, [client, month]);
+
+  // Brings the linked tasks' status, hours and dates up to date and saves them. The
+  // pickers stay live meanwhile, so the result is only shown if its month is still open.
+  const onScreen = useRef("");
+  onScreen.current = `${client}|${month}`;
+  const refreshFromClickup = useCallback(async () => {
+    const mine = `${client}|${month}`;
+    setRefreshing(true);
+    setRefreshNote(null);
+    try {
+      const { report } = loaded;
+      const { tasks } = await fetchGoalTasks(client, month, report.activities);
+      const activities = refreshActivities(report.activities, tasks);
+      const saved = await saveGoalReport({ ...report, client, month, activities });
+      if (onScreen.current !== mine) return;
+      setLoaded(saved);
+      const extra = tasks.filter((t) => t.inMonth && !report.activities.some((a) => a.ref === t.id)).length;
+      setRefreshNote({ ok: true, text: "Updated from ClickUp."
+        + (extra ? ` ${extra} other task${extra === 1 ? " isn't" : "s aren't"} on this month yet. Add them from Edit goals, under Activities.` : "") });
+    } catch (e) {
+      if (onScreen.current === mine) setRefreshNote({ ok: false, text: `Couldn't update from ClickUp. ${e?.message || e}` });
+    } finally {
+      setRefreshing(false);
+    }
+  }, [loaded, client, month]);
 
   const removeGoals = useCallback(async () => {
     setSaving(true);
@@ -306,9 +337,14 @@ export default function ClientGoals() {
               {clientView ? <EyeOff size={15} /> : <Eye size={15} />}
               {clientView ? "Internal view" : "View as client"}
             </button>
+            {!clientView && source === GOAL_SOURCE_STORED && loaded.report.activities.some((a) => isTaskId(a.ref)) && (
+              <button type="button" className="pg-btn-ghost" onClick={refreshFromClickup} disabled={refreshing || loading}>
+                <RefreshCw size={15} /> {refreshing ? "Updating…" : "Update from ClickUp"}
+              </button>
+            )}
             {!clientView && (
               <button type="button" className="pg-btn-ghost" onClick={() => { setSaveError(null); setEditing(true); }}
-                disabled={!client || !month || loading || notDeployed}>
+                disabled={!client || !month || loading || refreshing || notDeployed || isPlaceholderClient(client)}>
                 {source ? <Pencil size={15} /> : <Plus size={15} />}
                 {source === GOAL_SOURCE_PLACEHOLDER || !source ? "Set goals" : "Edit goals"}
               </button>
@@ -319,6 +355,10 @@ export default function ClientGoals() {
             </button>
           </div>
         </div>
+
+        {refreshNote && !clientView && (
+          <div className={refreshNote.ok ? "cg-note" : "pg-banner-warn"} role="status">{refreshNote.text}</div>
+        )}
 
         {loadError && (
           <div className="pg-banner-warn">
@@ -338,8 +378,8 @@ export default function ClientGoals() {
 
         {source === GOAL_SOURCE_PLACEHOLDER && (
           <div className="pg-banner-warn">
-            Placeholder data — a sample month shipped with the module, not {client}'s real goals. Targets
-            and ClickUp activities are not connected to a live source yet.
+            Placeholder data — a sample month shipped with the module, not {client}'s real goals.
+            Pick a real client to set theirs.
           </div>
         )}
 

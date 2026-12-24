@@ -40,7 +40,8 @@ export const TARGET_KIND_LABELS = {
 };
 
 export const ACTIVITY_STATES = {
-  done: "Done", in_progress: "In progress", scheduled: "Scheduled", blocked: "Blocked",
+  done: "Done", in_progress: "In progress", in_review: "In review", with_client: "With client",
+  scheduled: "Scheduled", blocked: "Blocked",
 };
 // Only `done` counts as delivered. "In progress" is not a half-deliverable:
 // counting it would make every target creep upward without anything shipping.

@@ -6,6 +6,8 @@ import {
   normalizeGoalReport, buildGoalsView,
 } from "./clientGoalsData.js";
 import { monthLabel, fmtHours, NA } from "./m3Format.js";
+import GoalTaskPicker from "./GoalTaskPicker.jsx";
+import { activityFromTask, refreshActivities, isBlankRow, withoutBlankRows } from "./clientGoalsTasks.js";
 
 // Entering a month's goals.
 //
@@ -58,7 +60,7 @@ export default function ClientGoalsEditor({
   const [tab, setTab] = useState("targets");
 
   // The page's own figures, from the draft, updating as it is typed.
-  const live = useMemo(() => buildGoalsView(draft), [draft]);
+  const live = useMemo(() => buildGoalsView(withoutBlankRows(draft)), [draft]);
 
   const patch = (changes) => setDraft((d) => ({ ...d, ...changes }));
   const patchEngagement = (changes) => setDraft((d) => ({ ...d, engagement: { ...d.engagement, ...changes } }));
@@ -75,6 +77,18 @@ export default function ClientGoalsEditor({
     targets: d.targets.filter((t) => t.id !== id),
     activities: d.activities.map((a) => (a.targetId === id ? { ...a, targetId: null } : a)),
   }));
+
+  const refreshFromClickup = (tasks) => setDraft((d) => ({ ...d, activities: refreshActivities(d.activities, tasks) }));
+  const addFromClickup = (tasks) => setDraft((d) => ({
+    ...d,
+    activities: [
+      ...d.activities.filter((a) => !isBlankRow(a)),
+      ...tasks.map((t) => activityFromTask(t, d.targets.filter((x) => !isBlankRow(x)))),
+    ],
+  }));
+  // The names a workstream can be picked from: whatever is already in use this month,
+  // which after a ClickUp import is ClickUp's own service names.
+  const streams = [...new Set([...draft.targets, ...draft.activities].map((x) => (x.stream || "").trim()).filter(Boolean))].sort();
 
   const pct = (p) => (p === null || p === undefined ? NA : `${Math.round(p * 100)}%`);
   const targetOptions = draft.targets.filter((t) => (t.title || "").trim());
@@ -106,14 +120,15 @@ export default function ClientGoalsEditor({
         </p>
 
         <div className="pg-tabs ar-ed__tabs" role="tablist">
-          {[["targets", `Targets (${draft.targets.length})`],
-            ["activities", `Activities (${draft.activities.length})`],
+          {[["targets", `Targets (${live.targetCount})`],
+            ["activities", `Activities (${live.activityCount})`],
             ["goal", "Goal & engagement"]].map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k}
               className={"pg-tab" + (tab === k ? " pg-tab--active" : "")} onClick={() => setTab(k)}>{label}</button>
           ))}
         </div>
 
+        <datalist id="cg-ed-streams">{streams.map((s) => <option key={s} value={s} />)}</datalist>
         <div className="ar-ed__body">
           {tab === "goal" && (
             <>
@@ -162,8 +177,8 @@ export default function ClientGoalsEditor({
                           {TARGET_KINDS.map((k) => <option key={k} value={k}>{TARGET_KIND_LABELS[k]}</option>)}
                         </select>
                       </Field>
-                      <Field label="Workstream"><input className="pg-input" value={t.stream || ""}
-                        placeholder="Paid Search & Meta" onChange={(e) => patchTarget(t.id, { stream: e.target.value })} /></Field>
+                      <Field label="Workstream" hint="ClickUp tasks for this service link here."><input className="pg-input" list="cg-ed-streams" value={t.stream || ""}
+                        placeholder="Social Media" onChange={(e) => patchTarget(t.id, { stream: e.target.value })} /></Field>
                       {(t.kind === "number" || t.kind === "currency") && (
                         <Field label={t.kind === "currency" ? "Goal ($)" : "Goal"}>
                           <input className="pg-input" inputMode="decimal" value={t.goal ?? ""} placeholder="—"
@@ -178,7 +193,7 @@ export default function ClientGoalsEditor({
                         <Field label="Reported so far"
                           hint={t.kind === "currency"
                             ? "Required — revenue cannot be read off a task list."
-                            : "Optional. Given, it beats the count of done tasks."}>
+                            : "Optional. Fill it in when one task covers several, like \"4 posts\"."}>
                           <input className="pg-input" inputMode="decimal" value={t.reported ?? ""} placeholder="—"
                             onChange={(e) => patchTarget(t.id, { reported: num(e.target.value) })} />
                         </Field>
@@ -202,6 +217,8 @@ export default function ClientGoalsEditor({
 
           {tab === "activities" && (
             <>
+              <GoalTaskPicker client={client} month={month} activities={draft.activities}
+                targets={draft.targets} onRefresh={refreshFromClickup} onAdd={addFromClickup} />
               {draft.activities.map((a) => (
                 <div className="ar-ed__block" key={a.id}>
                   <div className="ar-ed__block-head">
@@ -225,7 +242,7 @@ export default function ClientGoalsEditor({
                         {Object.entries(ACTIVITY_STATES).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
                       </select>
                     </Field>
-                    <Field label="Workstream"><input className="pg-input" value={a.stream || ""} placeholder="Social Media"
+                    <Field label="Workstream"><input className="pg-input" list="cg-ed-streams" value={a.stream || ""} placeholder="Social Media"
                       onChange={(e) => patchActivity(a.id, { stream: e.target.value })} /></Field>
                     <Field label="Hours"><input className="pg-input" inputMode="decimal" value={a.hours ?? ""} placeholder="—"
                       onChange={(e) => patchActivity(a.id, { hours: num(e.target.value) })} /></Field>
@@ -255,7 +272,7 @@ export default function ClientGoalsEditor({
           )}
           <span className="cg-ed__spacer" />
           <button type="button" className="pg-btn-ghost" onClick={onClose} disabled={saving}>Cancel</button>
-          <button type="button" className="pg-btn" onClick={() => onSave(draft)} disabled={saving}>
+          <button type="button" className="pg-btn" onClick={() => onSave(withoutBlankRows(draft))} disabled={saving}>
             {saving ? "Saving…" : "Save goals"}
           </button>
         </div>

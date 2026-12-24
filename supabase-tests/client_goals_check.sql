@@ -17,6 +17,8 @@ begin;
 
 \ir ../supabase-migrations/20261222_client_goals.sql
 \ir ../supabase-migrations/20261222_client_goals.sql
+\ir ../supabase-migrations/20261224b_goal_activity_states.sql
+\ir ../supabase-migrations/20261224b_goal_activity_states.sql
 
 set local role authenticated;
 
@@ -212,4 +214,26 @@ end $$;
 
 reset role;
 \echo '=== client_goals_check: every assertion passed ==='
+\echo '--- activity statuses: the six allowed, anything else refused ---'
+reset role;
+do $$
+declare s text; v_n integer; v_c text;
+-- The rename check above has changed the fixtures' names, so take whichever is there.
+begin
+  select client into strict v_c from pginvoice_clients order by client limit 1;
+  insert into pginvoice_client_goals (client, month_key) values (v_c, '2027-03') on conflict do nothing;
+  foreach s in array array['done', 'in_progress', 'in_review', 'with_client', 'scheduled', 'blocked'] loop
+    insert into pginvoice_client_goal_activities (client, month_key, title, status) values (v_c, '2027-03', s, s);
+  end loop;
+  begin
+    insert into pginvoice_client_goal_activities (client, month_key, title, status) values (v_c, '2027-03', 'x', 'nearly');
+    raise exception 'an unknown status was accepted';
+  exception when check_violation then null;
+  end;
+  select count(*) into v_n from pg_constraint
+    where conrelid = 'public.pginvoice_client_goal_activities'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%status%';
+  if v_n <> 1 then raise exception 'expected one status constraint, found %', v_n; end if;
+  raise notice 'ok: six statuses allowed, others refused, one constraint';
+end $$;
+
 rollback;
