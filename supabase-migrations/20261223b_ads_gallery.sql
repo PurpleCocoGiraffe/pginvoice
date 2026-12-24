@@ -97,3 +97,8 @@ comment on column public.pginvoice_ads_gallery.image_url is
 -- must not be faked from anything else.
 comment on column public.pginvoice_ads_gallery.ctr_change_7d_pct is
   'CTR last 7 days vs the 7 before. Null until the feed has 14 days of history.';
+
+-- platform is stored LOWERCASE here, matching pginvoice_ads_accounts / _daily / _creatives.
+-- The source view ads.v_ad_gallery returns it capitalised ('Meta'); copying that verbatim
+-- breaks the join to pginvoice_ads_accounts, and the module then renders an empty section
+-- with no error at all. fetchAdsGallery also lowercases both sides as a second guard.

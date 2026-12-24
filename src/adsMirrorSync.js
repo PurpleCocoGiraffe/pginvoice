@@ -170,7 +170,11 @@ export async function fetchAdsGallery(accounts, client) {
   const mine = accountsForClient(accounts, client);
   if (!mine.length) return [];
   const ids = [...new Set(mine.map((a) => a.external_account_id))];
-  const pairs = new Set(mine.map((a) => `${a.platform}:${a.external_account_id}`));
+  // Lowercased on both sides. The source view returns 'Meta' capitalised while
+  // pginvoice_ads_accounts stores 'meta', and an exact match on those drops every row
+  // without an error -- the section just renders empty, which is exactly the kind of
+  // silent miss this codebase keeps getting bitten by.
+  const pairs = new Set(mine.map((a) => `${String(a.platform).toLowerCase()}:${a.external_account_id}`));
   const rows = await fetchAllRows(() => supabase
     .from("pginvoice_ads_gallery")
     .select("platform, external_account_id, ad_id, account_name, campaign_id, campaign, adset_name, ad_name, headline, primary_text, image_url, cta_type, status, preview_link, facebook_post_link, instagram_post_link, last_active, impressions, clicks, link_clicks, landing_page_views, leads, spend, ctr_pct, cost_per_lead, cpc, ctr_change_7d_pct, synced_at")
@@ -179,5 +183,5 @@ export async function fetchAdsGallery(accounts, client) {
   // Platform re-checked here for the same reason as fetchAdsMonth: two platforms could in
   // principle issue the same account id, and that would put one client's ads on another's
   // page.
-  return rows.filter((r) => pairs.has(`${r.platform}:${r.external_account_id}`));
+  return rows.filter((r) => pairs.has(`${String(r.platform).toLowerCase()}:${r.external_account_id}`));
 }
